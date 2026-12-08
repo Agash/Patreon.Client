@@ -39,44 +39,41 @@ public static class PatreonEndpointRouteBuilderExtensions
 
         configure(options);
 
-        return endpoints.MapPost(
-            pattern,
-            async context =>
+        return endpoints.MapPost(pattern, async context =>
+        {
+            PatreonWebhookHandler handler =
+                context.RequestServices.GetRequiredService<PatreonWebhookHandler>();
+
+            PatreonWebhookOptions webhookOptions = await options
+                .ResolveWebhookOptionsAsync(context, context.RequestAborted)
+                .ConfigureAwait(false);
+
+            WebhookRequest request = await HttpContextWebhookRequestMapper
+                .FromHttpContextAsync(context, context.RequestAborted)
+                .ConfigureAwait(false);
+
+            WebhookHandleResult<PatreonWebhookEvent> result = await handler
+                .HandleAsync(request, webhookOptions, context.RequestAborted)
+                .ConfigureAwait(false);
+
+            if (result.Event is PatreonWebhookEvent evt && options.OnEventAsync is not null)
             {
-                PatreonWebhookHandler handler =
-                    context.RequestServices.GetRequiredService<PatreonWebhookHandler>();
-
-                PatreonWebhookOptions webhookOptions = await options
-                    .ResolveWebhookOptionsAsync(context, context.RequestAborted)
-                    .ConfigureAwait(false);
-
-                WebhookRequest request = await HttpContextWebhookRequestMapper
-                    .FromHttpContextAsync(context, context.RequestAborted)
-                    .ConfigureAwait(false);
-
-                WebhookHandleResult<PatreonWebhookEvent> result = await handler
-                    .HandleAsync(request, webhookOptions, context.RequestAborted)
-                    .ConfigureAwait(false);
-
-                if (result.Event is PatreonWebhookEvent evt && options.OnEventAsync is not null)
-                {
-                    await options
-                        .OnEventAsync(evt, context, context.RequestAborted)
-                        .ConfigureAwait(false);
-                }
-
-                if (options.OnResultAsync is not null)
-                {
-                    await options
-                        .OnResultAsync(result, context, context.RequestAborted)
-                        .ConfigureAwait(false);
-                }
-
-                await WebhookResponseHttpContextWriter
-                    .WriteAsync(context, result.Response, context.RequestAborted)
+                await options
+                    .OnEventAsync(evt, context, context.RequestAborted)
                     .ConfigureAwait(false);
             }
-        );
+
+            if (options.OnResultAsync is not null)
+            {
+                await options
+                    .OnResultAsync(result, context, context.RequestAborted)
+                    .ConfigureAwait(false);
+            }
+
+            await WebhookResponseHttpContextWriter
+                .WriteAsync(context, result.Response, context.RequestAborted)
+                .ConfigureAwait(false);
+        });
     }
 
     /// <summary>
@@ -107,14 +104,11 @@ public static class PatreonEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(resolveWebhookOptionsAsync);
 
-        return endpoints.MapPatreonWebhook(
-            pattern,
-            options =>
-            {
-                options.ResolveWebhookOptionsAsync = resolveWebhookOptionsAsync;
-                options.OnEventAsync = onEventAsync;
-                options.OnResultAsync = onResultAsync;
-            }
-        );
+        return endpoints.MapPatreonWebhook(pattern, options =>
+        {
+            options.ResolveWebhookOptionsAsync = resolveWebhookOptionsAsync;
+            options.OnEventAsync = onEventAsync;
+            options.OnResultAsync = onResultAsync;
+        });
     }
 }
