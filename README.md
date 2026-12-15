@@ -4,7 +4,7 @@
 [![CI](https://github.com/Agash/Patreon.Client/actions/workflows/build.yml/badge.svg)](https://github.com/Agash/Patreon.Client/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.txt)
 
-A modern .NET 10 client library for the **Patreon API v2** with full webhook support, JSON:API relationship resolution, and automatic webhook management.
+A modern .NET 11 client library for the **Patreon API v2** with full webhook support, JSON:API relationship resolution, and automatic webhook management.
 
 ## Features
 
@@ -16,7 +16,7 @@ A modern .NET 10 client library for the **Patreon API v2** with full webhook sup
 - **REST endpoints** — identity, campaigns, members (paginated), posts, tiers, webhooks
 - **`IHttpClientFactory`-backed** — no static `HttpClient`, proper lifetime management
 - **`Microsoft.Extensions.*`-native** — `IOptions<T>`, `ILogger<T>`, DI extensions
-- **.NET 10 / C# 14** — `System.Text.Json` source generation, no Newtonsoft.Json
+- **.NET 11 / C# 15** — `System.Text.Json` source generation, no Newtonsoft.Json
 
 ## Packages
 
