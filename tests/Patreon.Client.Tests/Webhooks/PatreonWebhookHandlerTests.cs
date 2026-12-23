@@ -433,6 +433,39 @@ public sealed class PatreonWebhookHandlerTests
     }
 
     [TestMethod]
+    public async Task HandleAsync_MemberEvent_WithIncludedTiers_ResolvesTheirTitles()
+    {
+        const string body = """
+            {
+              "data": {
+                "type": "member",
+                "id": "member-7",
+                "attributes": { "full_name": "Jane Patron" },
+                "relationships": {
+                  "currently_entitled_tiers": {
+                    "data": [ { "type": "tier", "id": "101" }, { "type": "tier", "id": "102" } ]
+                  }
+                }
+              },
+              "included": [
+                { "type": "tier", "id": "101", "attributes": { "title": "Gold" } }
+              ]
+            }
+            """;
+
+        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
+            BuildRequest(body, Secret, "members:update"),
+            Options
+        );
+
+        PatreonMemberWebhookEvent member = Assert.IsInstanceOfType<PatreonMemberWebhookEvent>(
+            result.Event
+        );
+        CollectionAssert.AreEqual(new[] { "101", "102" }, member.EntitledTierIds.ToArray());
+        CollectionAssert.AreEqual(new[] { "Gold" }, member.EntitledTierTitles.ToArray());
+    }
+
+    [TestMethod]
     public async Task HandleAsync_PledgeEvent_WithIncludedCampaign_ResolvesCampaignCurrency()
     {
         const string body = """

@@ -32,6 +32,12 @@ public sealed record PatreonMemberWebhookEvent : PatreonWebhookEvent
     public IReadOnlyList<string> EntitledTierIds { get; init; } = [];
 
     /// <summary>
+    /// Gets the titles of the entitled tiers, resolved from the payload's <c>included</c> resources. A tier the
+    /// payload does not include, or that has no title, is left out.
+    /// </summary>
+    public IReadOnlyList<string> EntitledTierTitles { get; init; } = [];
+
+    /// <summary>
     /// Gets the member's campaign, resolved from the payload's <c>included</c> resources through the member's
     /// <c>campaign</c> relationship. Null when the webhook's scopes leave it out. Member amounts such as
     /// <see cref="MemberAttributes.WillPayAmountCents"/> are in <see cref="CampaignAttributes.Currency"/>.

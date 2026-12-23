@@ -119,13 +119,15 @@ public sealed class PatreonWebhookHandler
             PatreonJsonContext.Default.JsonApiDocumentMemberAttributes
         );
 
+        List<string> tierIds = ExtractEntitledTierIds(doc?.Data?.Relationships);
         return new PatreonMemberWebhookEvent
         {
             EventType = eventType,
             ResourceId = doc?.Data?.Id ?? string.Empty,
             ResourceType = doc?.Data?.Type ?? "member",
             Document = doc,
-            EntitledTierIds = ExtractEntitledTierIds(doc?.Data?.Relationships),
+            EntitledTierIds = tierIds,
+            EntitledTierTitles = ExtractTierTitles(doc, tierIds),
             Campaign = ExtractCampaign(doc),
         };
     }
@@ -137,13 +139,15 @@ public sealed class PatreonWebhookHandler
             PatreonJsonContext.Default.JsonApiDocumentMemberAttributes
         );
 
+        List<string> tierIds = ExtractEntitledTierIds(doc?.Data?.Relationships);
         return new PatreonPledgeWebhookEvent
         {
             EventType = eventType,
             ResourceId = doc?.Data?.Id ?? string.Empty,
             ResourceType = doc?.Data?.Type ?? "member",
             Document = doc,
-            EntitledTierIds = ExtractEntitledTierIds(doc?.Data?.Relationships),
+            EntitledTierIds = tierIds,
+            EntitledTierTitles = ExtractTierTitles(doc, tierIds),
             Campaign = ExtractCampaign(doc),
         };
     }
@@ -171,6 +175,37 @@ public sealed class PatreonWebhookHandler
             campaignId,
             PatreonJsonContext.Default.CampaignAttributes
         );
+    }
+
+    /// <summary>
+    /// Resolves the titles of the entitled tiers from <c>included</c>.
+    /// </summary>
+    private static List<string> ExtractTierTitles(
+        JsonApiDocument<MemberAttributes>? doc,
+        List<string> tierIds
+    )
+    {
+        List<string> titles = [];
+        if (doc?.Included is not { Count: > 0 } included)
+        {
+            return titles;
+        }
+
+        JsonApiIncludedIndex index = new(included);
+        foreach (string id in tierIds)
+        {
+            TierAttributes? tier = index.TryGetAttributesAs(
+                "tier",
+                id,
+                PatreonJsonContext.Default.TierAttributes
+            );
+            if (!string.IsNullOrWhiteSpace(tier?.Title))
+            {
+                titles.Add(tier.Title);
+            }
+        }
+
+        return titles;
     }
 
     /// <summary>
