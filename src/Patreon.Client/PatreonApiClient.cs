@@ -18,6 +18,17 @@ namespace Patreon.Client;
 /// </summary>
 public sealed partial class PatreonApiClient : IPatreonApiClient
 {
+    // API v2 returns no attribute that is not asked for.
+    private static readonly string[] s_webhookFields =
+    [
+        "last_attempted_at",
+        "num_consecutive_times_failed",
+        "paused",
+        "secret",
+        "triggers",
+        "uri",
+    ];
+
     private readonly HttpClient _httpClient;
     private readonly ILogger<PatreonApiClient> _logger;
 
@@ -332,18 +343,20 @@ public sealed partial class PatreonApiClient : IPatreonApiClient
         CancellationToken cancellationToken = default
     ) =>
         GetAsync(
-            "webhooks",
+            BuildUrl("webhooks", "webhook", s_webhookFields, include: null),
             PatreonJsonContext.Default.JsonApiCollectionDocumentWebhookAttributes,
             cancellationToken
         );
 
     /// <inheritdoc />
     public async Task<JsonApiDocument<WebhookAttributes>?> CreateWebhookAsync(
+        string campaignId,
         string uri,
         IReadOnlyList<string> triggers,
         CancellationToken cancellationToken = default
     )
     {
+        ArgumentException.ThrowIfNullOrEmpty(campaignId);
         ArgumentException.ThrowIfNullOrEmpty(uri);
         ArgumentNullException.ThrowIfNull(triggers);
 
@@ -352,11 +365,18 @@ public sealed partial class PatreonApiClient : IPatreonApiClient
                 "webhook",
                 new PatreonWebhookCreateAttributes(uri, triggers)
             )
+            {
+                Relationships = new PatreonWebhookRelationships(
+                    new PatreonWebhookCampaign(
+                        new PatreonResourceIdentifier("campaign", campaignId)
+                    )
+                ),
+            }
         );
 
         using HttpResponseMessage response = await _httpClient
             .PostAsJsonAsync(
-                "webhooks",
+                BuildUrl("webhooks", "webhook", s_webhookFields, include: null),
                 payload,
                 PatreonJsonContext.Default.PatreonWebhookRequestPatreonWebhookCreateAttributes,
                 cancellationToken
@@ -410,7 +430,12 @@ public sealed partial class PatreonApiClient : IPatreonApiClient
 
         using HttpRequestMessage request = new(
             new HttpMethod("PATCH"),
-            $"webhooks/{Uri.EscapeDataString(webhookId)}"
+            BuildUrl(
+                $"webhooks/{Uri.EscapeDataString(webhookId)}",
+                "webhook",
+                s_webhookFields,
+                include: null
+            )
         )
         {
             Content = JsonContent.Create(

@@ -26,7 +26,28 @@ internal sealed record PatreonWebhookRequestData<TAttributes>(
     [JsonPropertyName("id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Id { get; init; }
+
+    /// <summary>The campaign a new webhook reports on. Omitted on update.</summary>
+    [JsonPropertyName("relationships")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PatreonWebhookRelationships? Relationships { get; init; }
 }
+
+/// <summary>The relationships of a new webhook.</summary>
+internal sealed record PatreonWebhookRelationships(
+    [property: JsonPropertyName("campaign")] PatreonWebhookCampaign Campaign
+);
+
+/// <summary>A JSON:API link to a campaign.</summary>
+internal sealed record PatreonWebhookCampaign(
+    [property: JsonPropertyName("data")] PatreonResourceIdentifier Data
+);
+
+/// <summary>A JSON:API resource identifier.</summary>
+internal sealed record PatreonResourceIdentifier(
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("id")] string Id
+);
 
 /// <summary>Attributes accepted when creating a webhook.</summary>
 internal sealed record PatreonWebhookCreateAttributes(

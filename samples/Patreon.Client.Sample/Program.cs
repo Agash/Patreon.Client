@@ -260,9 +260,14 @@ internal static class SampleApplication
             }
 
             // No matching webhook — create one.
-            JsonApiDocument<WebhookAttributes>? created = await apiClient
-                .CreateWebhookAsync(webhookUrl, AllTriggers, cancellationToken)
+            JsonApiCollectionDocument<CampaignAttributes>? campaigns = await apiClient
+                .GetCampaignsAsync(cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
+            JsonApiDocument<WebhookAttributes>? created = campaigns?.Data is [{ } campaign, ..]
+                ? await apiClient
+                    .CreateWebhookAsync(campaign.Id, webhookUrl, AllTriggers, cancellationToken)
+                    .ConfigureAwait(false)
+                : null;
 
             if (created?.Data?.Attributes is not { } attrs)
             {

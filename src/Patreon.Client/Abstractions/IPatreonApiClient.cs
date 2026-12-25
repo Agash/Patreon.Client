@@ -142,7 +142,7 @@ public interface IPatreonApiClient
     // -- Webhooks --
 
     /// <summary>
-    /// Returns all webhooks owned by the authenticated creator.
+    /// Returns the webhooks this client created, with every attribute, the <c>secret</c> included.
     /// Requires <c>w:campaigns.webhook</c> OAuth scope.
     /// Corresponds to <c>GET /webhooks</c>.
     /// </summary>
@@ -151,12 +151,18 @@ public interface IPatreonApiClient
     );
 
     /// <summary>
-    /// Creates a new webhook for the authenticated creator's campaign.
+    /// Creates a new webhook for a campaign of the authenticated creator.
     /// Requires <c>w:campaigns.webhook</c> OAuth scope.
-    /// The webhook <c>secret</c> is only returned in this response — save it immediately.
+    /// Patreon makes the webhook's <c>secret</c>; its deliveries are signed with it.
     /// Corresponds to <c>POST /webhooks</c>.
     /// </summary>
+    /// <param name="campaignId">The campaign the webhook reports on.</param>
+    /// <param name="uri">The address Patreon posts to.</param>
+    /// <param name="triggers">The events to post.</param>
+    /// <param name="cancellationToken">A token that may be used to cancel the operation.</param>
+    /// <returns>The webhook, or <see langword="null"/> when Patreon refused it.</returns>
     Task<JsonApiDocument<WebhookAttributes>?> CreateWebhookAsync(
+        string campaignId,
         string uri,
         IReadOnlyList<string> triggers,
         CancellationToken cancellationToken = default
