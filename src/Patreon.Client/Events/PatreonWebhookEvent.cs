@@ -3,7 +3,7 @@ namespace Patreon.Client.Events;
 /// <summary>
 /// Base record for all Patreon webhook events.
 /// </summary>
-public abstract record PatreonWebhookEvent
+public closed record PatreonWebhookEvent
 {
     /// <summary>
     /// Gets the event type from the <c>X-Patreon-Event</c> header

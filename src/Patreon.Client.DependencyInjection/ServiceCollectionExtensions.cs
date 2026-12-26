@@ -1,68 +1,55 @@
+using System.Net.Http.Headers;
+using Agash.Webhook.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Patreon.Client.Abstractions;
-using Patreon.Client.Http;
+using Patreon.Client.Events;
 using Patreon.Client.Options;
 using Patreon.Client.Webhooks;
 
 namespace Patreon.Client.DependencyInjection;
 
-/// <summary>
-/// Provides dependency injection registration helpers for Patreon.Client.
-/// </summary>
+/// <summary>Registers Patreon.Client's services.</summary>
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds Patreon client services to the specified service collection using the provided options.
+    /// Adds <see cref="IPatreonApiClient"/>, signed in with the options' current access token, and the webhook handler.
     /// </summary>
-    /// <param name="services">The service collection to modify.</param>
-    /// <param name="configure">A delegate that configures the <see cref="PatreonClientOptions"/>.</param>
-    /// <returns>The same <see cref="IServiceCollection"/> instance for chaining.</returns>
+    /// <param name="services">The services.</param>
+    /// <param name="configure">Sets the access token; null when only webhooks are received or the options are configured elsewhere.</param>
+    /// <returns><paramref name="services"/>, for chaining.</returns>
     public static IServiceCollection AddPatreonClient(
         this IServiceCollection services,
-        Action<PatreonClientOptions> configure
+        Action<PatreonClientOptions>? configure = null
     )
     {
         ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configure);
+        OptionsBuilder<PatreonClientOptions> options = services.AddOptions<PatreonClientOptions>();
+        if (configure is not null)
+        {
+            _ = options.Configure(configure);
+        }
 
-        _ = services.Configure(configure);
-        return services.AddPatreonClientCore();
-    }
-
-    /// <summary>
-    /// Adds Patreon client services to the specified service collection.
-    /// <see cref="PatreonClientOptions"/> must already be registered in the container.
-    /// </summary>
-    /// <param name="services">The service collection to modify.</param>
-    /// <returns>The same <see cref="IServiceCollection"/> instance for chaining.</returns>
-    public static IServiceCollection AddPatreonClient(this IServiceCollection services)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        return services.AddPatreonClientCore();
-    }
-
-    private static IServiceCollection AddPatreonClientCore(this IServiceCollection services)
-    {
-        _ = services.AddOptions<PatreonClientOptions>();
-
-        services.TryAddTransient<BearerTokenHandler>();
-
-        _ = services
-            .AddHttpClient<IPatreonApiClient, PatreonApiClient>(
-                static (sp, client) =>
+        _ = services.AddHttpClient<IPatreonApiClient, PatreonApiClient>(
+            static (provider, client) =>
+            {
+                string token = provider
+                    .GetRequiredService<IOptionsMonitor<PatreonClientOptions>>()
+                    .CurrentValue.AccessToken;
+                if (token.Length > 0)
                 {
-                    client.BaseAddress = new Uri("https://www.patreon.com/api/oauth2/v2/");
-                    client.DefaultRequestHeaders.UserAgent.ParseAdd(
-                        "Patreon.Client/1.0 (https://github.com/Agash/Patreon.Client)"
+                    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                        "Bearer",
+                        token
                     );
                 }
-            )
-            .AddHttpMessageHandler<BearerTokenHandler>();
-
-        services.TryAddSingleton<PatreonWebhookSignatureVerifier>();
-        services.TryAddSingleton<PatreonWebhookHandler>();
-
+            }
+        );
+        services.TryAddSingleton<
+            IWebhookHandler<PatreonWebhookEvent, PatreonWebhookOptions>,
+            PatreonWebhookHandler
+        >();
         return services;
     }
 }

@@ -1,243 +1,152 @@
 using System.Security.Cryptography;
 using System.Text;
 using Agash.Webhook.Abstractions;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Patreon.Client.Events;
-using Patreon.Client.JsonApi;
-using Patreon.Client.Models;
 using Patreon.Client.Webhooks;
 
 namespace Patreon.Client.Tests.Webhooks;
 
+/// <summary>Patreon's deliveries, from the signed request to the typed event.</summary>
 [TestClass]
-public sealed class PatreonWebhookHandlerTests
+public sealed class PatreonWebhookHandlerTests(TestContext testContext)
 {
     private const string Secret = "test-webhook-secret";
 
-    private readonly PatreonWebhookSignatureVerifier _verifier = new();
-    private readonly PatreonWebhookHandler _handler;
-
-    public PatreonWebhookHandlerTests()
-    {
-        _handler = new PatreonWebhookHandler(_verifier);
-    }
-
-    private static string Sign(byte[] body, string secret)
-    {
-        byte[] keyBytes = Encoding.UTF8.GetBytes(secret);
-#pragma warning disable CA5351
-        using HMACMD5 hmac = new(keyBytes);
-#pragma warning restore CA5351
-        byte[] hash = hmac.ComputeHash(body);
-        return Convert.ToHexString(hash).ToLowerInvariant();
-    }
-
-    private static WebhookRequest BuildRequest(
-        string body,
-        string secret,
-        string eventType = "members:create",
-        string method = "POST",
-        string contentType = "application/json"
-    )
-    {
-        byte[] bodyBytes = Encoding.UTF8.GetBytes(body);
-        string sig = Sign(bodyBytes, secret);
-
-        return new WebhookRequest
+    private const string Member = """
         {
-            Method = method,
-            Path = "/webhooks/patreon",
-            ContentType = contentType,
-            Body = bodyBytes,
-            Headers = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
-            {
-                [PatreonWebhookSignatureVerifier.SignatureHeaderName] = [sig],
-                [PatreonWebhookSignatureVerifier.EventHeaderName] = [eventType],
-                ["Content-Type"] = [contentType],
+          "data": {
+            "id": "member-7",
+            "type": "member",
+            "attributes": {
+              "full_name": "Jane Patron",
+              "email": "jane@example.com",
+              "patron_status": "active_patron",
+              "currently_entitled_amount_cents": 500,
+              "campaign_lifetime_support_cents": 1500,
+              "will_pay_amount_cents": 500
             },
-        };
-    }
-
-    private static PatreonWebhookOptions Options => new() { WebhookSecret = Secret };
-
-    [TestMethod]
-    public async Task HandleAsyncValidMemberCreateEventReturnsMemberWebhookEvent()
-    {
-        const string body = """
-            {
-              "data": {
-                "id": "member-abc-123",
-                "type": "member",
-                "attributes": {
-                  "full_name": "Jane Patron",
-                  "email": "jane@example.com",
-                  "patron_status": "active_patron",
-                  "currently_entitled_amount_cents": 500,
-                  "campaign_lifetime_support_cents": 1500,
-                  "last_charge_status": "Paid",
-                  "will_pay_amount_cents": 500
-                }
+            "relationships": {
+              "campaign": { "data": { "type": "campaign", "id": "camp-9" } },
+              "currently_entitled_tiers": {
+                "data": [ { "type": "tier", "id": "101" }, { "type": "tier", "id": "102" } ]
               }
             }
-            """;
+          },
+          "included": [
+            { "type": "user", "id": "user-1", "attributes": { "full_name": "Jane Patron" } },
+            { "type": "campaign", "id": "camp-9", "attributes": { "currency": "EUR", "patron_count": 12 } },
+            { "type": "tier", "id": "101", "attributes": { "title": "Gold", "amount_cents": 1000 } }
+          ]
+        }
+        """;
 
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
-            BuildRequest(body, Secret, "members:create"),
-            Options
-        );
+    [TestMethod]
+    [DataRow("members:create")]
+    [DataRow("members:update")]
+    [DataRow("members:delete")]
+    public async Task HandleAsync_MemberEvent_ReadsTheMember(string eventType)
+    {
+        WebhookHandleResult<PatreonWebhookEvent> result = await HandleAsync(Member, eventType);
 
         Assert.IsTrue(result.IsAuthenticated);
         Assert.IsTrue(result.IsKnownEvent);
         Assert.AreEqual(200, result.Response.StatusCode);
-
-        _ = Assert.IsInstanceOfType<PatreonMemberWebhookEvent>(result.Event);
-        var member = (PatreonMemberWebhookEvent)result.Event;
-        Assert.AreEqual("members:create", member.EventType);
-        Assert.AreEqual("member-abc-123", member.ResourceId);
-        Assert.AreEqual("member", member.ResourceType);
-
-        // Convenience property
-        Assert.IsNotNull(member.Attributes);
-        Assert.AreEqual("Jane Patron", member.Attributes.FullName);
-        Assert.AreEqual("active_patron", member.Attributes.PatronStatus);
-        Assert.AreEqual(500, member.Attributes.CurrentlyEntitledAmountCents);
-
-        // Full document
-        Assert.IsNotNull(member.Document);
-        Assert.IsNotNull(member.Document.Data);
-        Assert.AreEqual("member-abc-123", member.Document.Data.Id);
-        Assert.AreEqual("member", member.Document.Data.Type);
+        PatreonMemberWebhookEvent member = Assert.IsInstanceOfType<PatreonMemberWebhookEvent>(
+            result.Event
+        );
+        Assert.AreEqual(eventType, member.EventType);
+        AssertMembership(member);
     }
 
     [TestMethod]
-    public async Task HandleAsyncValidPledgeUpdateEventReturnsPledgeWebhookEvent()
+    [DataRow("members:pledge:create")]
+    [DataRow("members:pledge:update")]
+    [DataRow("members:pledge:delete")]
+    public async Task HandleAsync_PledgeEvent_ReadsTheMember(string eventType)
     {
-        const string body = """
-            {
-              "data": {
-                "id": "member-pledge-456",
-                "type": "member",
-                "attributes": {
-                  "full_name": "Bob Supporter",
-                  "patron_status": "active_patron",
-                  "currently_entitled_amount_cents": 1000,
-                  "will_pay_amount_cents": 1000
-                }
-              }
-            }
-            """;
+        WebhookHandleResult<PatreonWebhookEvent> result = await HandleAsync(Member, eventType);
 
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
-            BuildRequest(body, Secret, "members:pledge:update"),
-            Options
+        PatreonPledgeWebhookEvent pledge = Assert.IsInstanceOfType<PatreonPledgeWebhookEvent>(
+            result.Event
         );
-
-        Assert.IsTrue(result.IsAuthenticated);
-        Assert.IsTrue(result.IsKnownEvent);
-        Assert.AreEqual(200, result.Response.StatusCode);
-
-        _ = Assert.IsInstanceOfType<PatreonPledgeWebhookEvent>(result.Event);
-        var pledge = (PatreonPledgeWebhookEvent)result.Event;
-        Assert.AreEqual("members:pledge:update", pledge.EventType);
-        Assert.AreEqual("member-pledge-456", pledge.ResourceId);
-
-        // Convenience property
-        Assert.IsNotNull(pledge.Attributes);
-        Assert.AreEqual("Bob Supporter", pledge.Attributes.FullName);
-
-        // Full document
-        Assert.IsNotNull(pledge.Document);
-        Assert.IsNotNull(pledge.Document.Data);
-        Assert.AreEqual("member-pledge-456", pledge.Document.Data.Id);
+        Assert.AreEqual(eventType, pledge.EventType);
+        AssertMembership(pledge);
     }
 
     [TestMethod]
-    public async Task HandleAsyncValidPostPublishEventReturnsPostWebhookEvent()
+    public async Task HandleAsync_MemberWithoutRelationships_HasNoTiers()
     {
-        const string body = """
-            {
-              "data": {
-                "id": "post-789",
-                "type": "post",
-                "attributes": {
-                  "title": "New exclusive post!",
-                  "content": "Thanks for supporting me.",
-                  "url": "https://www.patreon.com/posts/post-789",
-                  "is_public": false
-                }
-              }
-            }
-            """;
-
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
-            BuildRequest(body, Secret, "posts:publish"),
-            Options
+        WebhookHandleResult<PatreonWebhookEvent> result = await HandleAsync(
+            """{ "data": { "id": "member-8", "type": "member", "attributes": { "full_name": "Eve" } } }""",
+            "members:update"
         );
 
-        Assert.IsTrue(result.IsAuthenticated);
-        Assert.IsTrue(result.IsKnownEvent);
-        Assert.AreEqual(200, result.Response.StatusCode);
+        PatreonMemberWebhookEvent member = Assert.IsInstanceOfType<PatreonMemberWebhookEvent>(
+            result.Event
+        );
+        Assert.IsEmpty(member.EntitledTierIds);
+        Assert.IsEmpty(member.EntitledTierTitles);
+        Assert.IsNull(member.Campaign);
+    }
 
-        _ = Assert.IsInstanceOfType<PatreonPostWebhookEvent>(result.Event);
-        var post = (PatreonPostWebhookEvent)result.Event;
-        Assert.AreEqual("posts:publish", post.EventType);
+    [TestMethod]
+    [DataRow("posts:publish")]
+    [DataRow("posts:update")]
+    [DataRow("posts:delete")]
+    public async Task HandleAsync_PostEvent_ReadsThePost(string eventType)
+    {
+        WebhookHandleResult<PatreonWebhookEvent> result = await HandleAsync(
+            """
+            { "data": { "id": "post-789", "type": "post", "attributes": {
+                "title": "New exclusive post!", "url": "/posts/post-789", "is_public": false } } }
+            """,
+            eventType
+        );
+
+        PatreonPostWebhookEvent post = Assert.IsInstanceOfType<PatreonPostWebhookEvent>(
+            result.Event
+        );
+        Assert.AreEqual(eventType, post.EventType);
         Assert.AreEqual("post-789", post.ResourceId);
-        Assert.AreEqual("post", post.ResourceType);
-
-        // Convenience property
         Assert.IsNotNull(post.Attributes);
         Assert.AreEqual("New exclusive post!", post.Attributes.Title);
-        Assert.IsFalse(post.Attributes.IsPublic);
-
-        // Full document
-        Assert.IsNotNull(post.Document);
-        Assert.IsNotNull(post.Document.Data);
-        Assert.AreEqual("post-789", post.Document.Data.Id);
-        Assert.AreEqual("post", post.Document.Data.Type);
+        Assert.IsNotNull(post.Attributes.Url);
+        Assert.AreEqual("/posts/post-789", post.Attributes.Url.OriginalString);
     }
 
     [TestMethod]
-    public async Task HandleAsyncUnknownEventTypeReturnsUnknownWebhookEvent()
+    public async Task HandleAsync_UnknownEvent_KeepsThePayload()
     {
-        const string body = """{"data":{"id":"res-1","type":"something","attributes":{}}}""";
-
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
-            BuildRequest(body, Secret, "some:future:event"),
-            Options
+        WebhookHandleResult<PatreonWebhookEvent> result = await HandleAsync(
+            """{ "data": { "id": "res-1", "type": "something", "attributes": { "level": 3 } } }""",
+            "some:future:event"
         );
 
         Assert.IsTrue(result.IsAuthenticated);
         Assert.IsFalse(result.IsKnownEvent);
         Assert.AreEqual(200, result.Response.StatusCode);
-
-        _ = Assert.IsInstanceOfType<PatreonUnknownWebhookEvent>(result.Event);
-        var unknown = (PatreonUnknownWebhookEvent)result.Event;
+        PatreonUnknownWebhookEvent unknown = Assert.IsInstanceOfType<PatreonUnknownWebhookEvent>(
+            result.Event
+        );
         Assert.AreEqual("some:future:event", unknown.EventType);
+        Assert.AreEqual("res-1", unknown.ResourceId);
+        Assert.AreEqual(
+            3,
+            unknown
+                .Payload.GetProperty("data")
+                .GetProperty("attributes")
+                .GetProperty("level")
+                .GetInt32()
+        );
     }
 
     [TestMethod]
-    public async Task HandleAsyncInvalidSignatureReturns401Unauthenticated()
+    [DataRow("badbadbadbad")]
+    [DataRow(null)]
+    public async Task HandleAsync_WrongSignature_Returns401(string? signature)
     {
-        const string body = """{"data":{"id":"x","type":"member","attributes":{}}}""";
-        byte[] bodyBytes = Encoding.UTF8.GetBytes(body);
-
-        WebhookRequest request = new()
-        {
-            Method = "POST",
-            Path = "/webhooks/patreon",
-            ContentType = "application/json",
-            Body = bodyBytes,
-            Headers = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
-            {
-                [PatreonWebhookSignatureVerifier.SignatureHeaderName] = ["badbadbadbad"],
-                [PatreonWebhookSignatureVerifier.EventHeaderName] = ["members:create"],
-                ["Content-Type"] = ["application/json"],
-            },
-        };
-
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
-            request,
-            Options
+        WebhookHandleResult<PatreonWebhookEvent> result = await HandleAsync(
+            Request(Member, "members:create", signature)
         );
 
         Assert.AreEqual(401, result.Response.StatusCode);
@@ -246,278 +155,68 @@ public sealed class PatreonWebhookHandlerTests
     }
 
     [TestMethod]
-    public async Task HandleAsyncNonPostMethodReturns405()
+    [DataRow("{ this is not valid json !!!", "members:create")]
+    [DataRow("[ 1", "some:future:event")]
+    [DataRow("""{ "data": { "id": "1", "id": "2", "type": "member" } }""", "members:create")]
+    public async Task HandleAsync_UnreadablePayload_Returns400AndSaysWhy(
+        string body,
+        string eventType
+    )
     {
-        const string body = """{"data":{"id":"x","type":"member","attributes":{}}}""";
-
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
-            BuildRequest(body, Secret, method: "GET"),
-            Options
-        );
-
-        Assert.AreEqual(405, result.Response.StatusCode);
-        Assert.IsFalse(result.IsAuthenticated);
-        Assert.IsNull(result.Event);
-    }
-
-    [TestMethod]
-    public async Task HandleAsyncNonJsonContentTypeReturns400()
-    {
-        const string body = "not-json";
-        byte[] bodyBytes = Encoding.UTF8.GetBytes(body);
-        string sig = Sign(bodyBytes, Secret);
-
-        WebhookRequest request = new()
-        {
-            Method = "POST",
-            Path = "/webhooks/patreon",
-            ContentType = "text/plain",
-            Body = bodyBytes,
-            Headers = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
-            {
-                [PatreonWebhookSignatureVerifier.SignatureHeaderName] = [sig],
-                [PatreonWebhookSignatureVerifier.EventHeaderName] = ["members:create"],
-                ["Content-Type"] = ["text/plain"],
-            },
-        };
-
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
-            request,
-            Options
-        );
+        WebhookHandleResult<PatreonWebhookEvent> result = await HandleAsync(body, eventType);
 
         Assert.AreEqual(400, result.Response.StatusCode);
-        Assert.IsFalse(result.IsAuthenticated);
+        Assert.IsTrue(result.IsAuthenticated);
         Assert.IsNull(result.Event);
+        Assert.Contains(eventType, result.FailureReason ?? string.Empty);
     }
 
-    [TestMethod]
-    public async Task HandleAsyncMalformedJsonReturns400AfterAuth()
+    private static void AssertMembership(PatreonMembershipWebhookEvent membership)
     {
-        const string badBody = "{ this is not valid json !!!";
-        byte[] bodyBytes = Encoding.UTF8.GetBytes(badBody);
-        string sig = Sign(bodyBytes, Secret);
+        Assert.AreEqual("member-7", membership.ResourceId);
+        Assert.AreEqual("member", membership.ResourceType);
+        Assert.IsNotNull(membership.Attributes);
+        Assert.AreEqual("Jane Patron", membership.Attributes.FullName);
+        Assert.AreEqual(500, membership.Attributes.CurrentlyEntitledAmountCents);
+        Assert.AreSequenceEqual(["101", "102"], membership.EntitledTierIds);
+        Assert.AreSequenceEqual(["Gold"], membership.EntitledTierTitles);
+        Assert.IsNotNull(membership.Campaign);
+        Assert.AreEqual("EUR", membership.Campaign.Currency);
+        Assert.AreEqual(12, membership.Campaign.PatronCount);
+    }
 
-        WebhookRequest request = new()
+    private static string Sign(string body) =>
+        Convert.ToHexStringLower(
+            CryptographicOperations.HmacData(
+                HashAlgorithmName.MD5,
+                Encoding.UTF8.GetBytes(Secret),
+                Encoding.UTF8.GetBytes(body)
+            )
+        );
+
+    private static WebhookRequest Request(string body, string eventType, string? signature) =>
+        new()
         {
             Method = "POST",
             Path = "/webhooks/patreon",
             ContentType = "application/json",
-            Body = bodyBytes,
+            Body = Encoding.UTF8.GetBytes(body),
             Headers = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
             {
-                [PatreonWebhookSignatureVerifier.SignatureHeaderName] = [sig],
-                [PatreonWebhookSignatureVerifier.EventHeaderName] = ["members:create"],
-                ["Content-Type"] = ["application/json"],
+                [PatreonWebhookHeaders.Signature] = signature is null ? [] : [signature],
+                [PatreonWebhookHeaders.Event] = [eventType],
             },
         };
 
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
+    private Task<WebhookHandleResult<PatreonWebhookEvent>> HandleAsync(
+        string body,
+        string eventType
+    ) => HandleAsync(Request(body, eventType, Sign(body)));
+
+    private Task<WebhookHandleResult<PatreonWebhookEvent>> HandleAsync(WebhookRequest request) =>
+        new PatreonWebhookHandler().HandleAsync(
             request,
-            Options
+            new PatreonWebhookOptions { WebhookSecret = Secret },
+            testContext.CancellationToken
         );
-
-        Assert.AreEqual(400, result.Response.StatusCode);
-        Assert.IsTrue(result.IsAuthenticated);
-        Assert.IsNull(result.Event);
-        Assert.IsNotNull(result.FailureReason);
-    }
-
-    [TestMethod]
-    public async Task HandleAsyncMemberEventDocumentContainsFullResourceWithIncluded()
-    {
-        const string body = """
-            {
-              "data": {
-                "id": "member-with-tier",
-                "type": "member",
-                "attributes": {
-                  "full_name": "Alice",
-                  "patron_status": "active_patron",
-                  "currently_entitled_amount_cents": 1000,
-                  "will_pay_amount_cents": 1000
-                },
-                "relationships": {
-                  "currently_entitled_tiers": {
-                    "data": [{ "type": "tier", "id": "tier-gold" }]
-                  }
-                }
-              },
-              "included": [
-                {
-                  "type": "tier",
-                  "id": "tier-gold",
-                  "attributes": {
-                    "title": "Gold Tier",
-                    "amount_cents": 1000,
-                    "published": true
-                  }
-                }
-              ]
-            }
-            """;
-
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
-            BuildRequest(body, Secret, "members:create"),
-            Options
-        );
-
-        Assert.IsTrue(result.IsAuthenticated);
-        Assert.IsTrue(result.IsKnownEvent);
-
-        _ = Assert.IsInstanceOfType<PatreonMemberWebhookEvent>(result.Event);
-        var member = (PatreonMemberWebhookEvent)result.Event;
-        Assert.IsNotNull(member.Document);
-        Assert.IsNotNull(member.Document.Data);
-        Assert.AreEqual("member-with-tier", member.Document.Data.Id);
-
-        // Convenience property still works
-        Assert.AreEqual("Alice", member.Attributes?.FullName);
-
-        // Included side-loading
-        Assert.IsNotNull(member.Document.Included);
-        Assert.HasCount(1, member.Document.Included);
-
-        // Relationship resolution via JsonApiIncludedIndex
-        JsonApiIncludedIndex index = new(member.Document.Included);
-        TierAttributes? tier = index.TryGetAttributesAs<TierAttributes>("tier", "tier-gold");
-        Assert.IsNotNull(tier);
-        Assert.AreEqual("Gold Tier", tier.Title);
-        Assert.AreEqual(1000, tier.AmountCents);
-
-        // EntitledTierIds extracted at parse time
-        Assert.HasCount(1, member.EntitledTierIds);
-        Assert.AreEqual("tier-gold", member.EntitledTierIds[0]);
-    }
-
-    [TestMethod]
-    public async Task HandleAsync_PledgeEvent_ExtractsEntitledTierIds()
-    {
-        string body = $$"""
-            {
-              "data": {
-                "id": "member-pledge",
-                "type": "member",
-                "attributes": {
-                  "full_name": "Bob",
-                  "patron_status": "active_patron",
-                  "currently_entitled_amount_cents": 2500,
-                  "will_pay_amount_cents": 2500
-                },
-                "relationships": {
-                  "currently_entitled_tiers": {
-                    "data": [
-                      { "type": "tier", "id": "tier-silver" },
-                      { "type": "tier", "id": "tier-gold" }
-                    ]
-                  }
-                }
-              }
-            }
-            """;
-
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
-            BuildRequest(body, Secret, "members:pledge:create"),
-            Options
-        );
-
-        Assert.IsTrue(result.IsAuthenticated);
-        Assert.IsTrue(result.IsKnownEvent);
-
-        _ = Assert.IsInstanceOfType<PatreonPledgeWebhookEvent>(result.Event);
-        var pledge = (PatreonPledgeWebhookEvent)result.Event;
-        Assert.AreEqual(2, pledge.EntitledTierIds.Count);
-        Assert.Contains("tier-silver", pledge.EntitledTierIds);
-        Assert.Contains("tier-gold", pledge.EntitledTierIds);
-        Assert.IsNull(pledge.Campaign);
-    }
-
-    [TestMethod]
-    public async Task HandleAsync_MemberEvent_WithIncludedTiers_ResolvesTheirTitles()
-    {
-        const string body = """
-            {
-              "data": {
-                "type": "member",
-                "id": "member-7",
-                "attributes": { "full_name": "Jane Patron" },
-                "relationships": {
-                  "currently_entitled_tiers": {
-                    "data": [ { "type": "tier", "id": "101" }, { "type": "tier", "id": "102" } ]
-                  }
-                }
-              },
-              "included": [
-                { "type": "tier", "id": "101", "attributes": { "title": "Gold" } }
-              ]
-            }
-            """;
-
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
-            BuildRequest(body, Secret, "members:update"),
-            Options
-        );
-
-        PatreonMemberWebhookEvent member = Assert.IsInstanceOfType<PatreonMemberWebhookEvent>(
-            result.Event
-        );
-        CollectionAssert.AreEqual(new[] { "101", "102" }, member.EntitledTierIds.ToArray());
-        CollectionAssert.AreEqual(new[] { "Gold" }, member.EntitledTierTitles.ToArray());
-    }
-
-    [TestMethod]
-    public async Task HandleAsync_PledgeEvent_WithIncludedCampaign_ResolvesCampaignCurrency()
-    {
-        const string body = """
-            {
-              "data": {
-                "id": "member-eur",
-                "type": "member",
-                "attributes": { "full_name": "Eve", "will_pay_amount_cents": 500 },
-                "relationships": { "campaign": { "data": { "type": "campaign", "id": "camp-9" } } }
-              },
-              "included": [
-                { "type": "user", "id": "user-1", "attributes": { "full_name": "Eve" } },
-                { "type": "campaign", "id": "camp-9", "attributes": { "name": "Studio", "currency": "EUR", "patron_count": 12 } }
-              ]
-            }
-            """;
-
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
-            BuildRequest(body, Secret, "members:pledge:create"),
-            Options
-        );
-
-        var pledge = Assert.IsInstanceOfType<PatreonPledgeWebhookEvent>(result.Event);
-        Assert.AreEqual("EUR", pledge.Campaign?.Currency);
-        Assert.AreEqual(12, pledge.Campaign?.PatronCount);
-    }
-
-    [TestMethod]
-    public async Task HandleAsync_MemberEvent_NoTierRelationship_EntitledTierIdsIsEmpty()
-    {
-        string body = """
-            {
-              "data": {
-                "id": "member-no-tiers",
-                "type": "member",
-                "attributes": {
-                  "full_name": "Charlie",
-                  "patron_status": "active_patron",
-                  "currently_entitled_amount_cents": 0
-                }
-              }
-            }
-            """;
-
-        WebhookHandleResult<PatreonWebhookEvent> result = await _handler.HandleAsync(
-            BuildRequest(body, Secret, "members:update"),
-            Options
-        );
-
-        Assert.IsTrue(result.IsKnownEvent);
-        _ = Assert.IsInstanceOfType<PatreonMemberWebhookEvent>(result.Event);
-        var member = (PatreonMemberWebhookEvent)result.Event;
-        Assert.IsEmpty(member.EntitledTierIds);
-    }
 }

@@ -9,7 +9,7 @@ public sealed class PostEmbedData
 {
     /// <summary>Gets the embed URL.</summary>
     [JsonPropertyName("url")]
-    public string? Url { get; init; }
+    public Uri? Url { get; init; }
 
     /// <summary>Gets the embed subject/title.</summary>
     [JsonPropertyName("subject")]
@@ -25,11 +25,11 @@ public sealed class PostEmbedData
 
     /// <summary>Gets the embed provider URL (e.g. "https://www.youtube.com").</summary>
     [JsonPropertyName("provider_url")]
-    public string? ProviderUrl { get; init; }
+    public Uri? ProviderUrl { get; init; }
 
     /// <summary>Gets the embed thumbnail URL.</summary>
     [JsonPropertyName("thumbnail_url")]
-    public string? ThumbnailUrl { get; init; }
+    public Uri? ThumbnailUrl { get; init; }
 
     /// <summary>Gets the raw oEmbed HTML for rendering the embed.</summary>
     [JsonPropertyName("html")]

@@ -1,13 +1,11 @@
 namespace Patreon.Client.Webhooks;
 
-/// <summary>
-/// Options for validating Patreon webhook deliveries.
-/// </summary>
+/// <summary>How the deliveries of one webhook are verified.</summary>
 public sealed class PatreonWebhookOptions
 {
     /// <summary>
-    /// Gets or sets the webhook secret configured in the Patreon creator portal.
-    /// This is used to verify HMAC-MD5 signatures on incoming webhook requests.
+    /// Gets the secret the deliveries are signed with. Patreon shows it in the creator portal and returns it for
+    /// webhooks registered through the API.
     /// </summary>
-    public string WebhookSecret { get; set; } = string.Empty;
+    public required string WebhookSecret { get; init; }
 }

@@ -1,27 +1,23 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Patreon.Client.JsonApi;
 
 /// <summary>
-/// Represents a single JSON:API resource object.
+/// A resource. Its attributes are in the derived type: <see cref="JsonApiResource{TAttributes}"/> for the types this
+/// library knows and <see cref="JsonApiUnknownResource"/> for others.
 /// </summary>
-/// <typeparam name="TAttributes">The type of the resource attributes.</typeparam>
-public sealed class JsonApiResource<TAttributes>
+[JsonConverter(typeof(JsonApiResourceConverter))]
+public abstract class JsonApiResource
 {
-    /// <summary>Gets the resource identifier.</summary>
+    /// <summary>Gets the resource's id.</summary>
     [JsonPropertyName("id")]
     public required string Id { get; init; }
 
-    /// <summary>Gets the resource type.</summary>
+    /// <summary>Gets the resource's type, for example <c>member</c>.</summary>
     [JsonPropertyName("type")]
     public required string Type { get; init; }
 
-    /// <summary>Gets the resource attributes.</summary>
-    [JsonPropertyName("attributes")]
-    public TAttributes? Attributes { get; init; }
-
-    /// <summary>Gets the resource relationships as raw JSON.</summary>
+    /// <summary>Gets what the resource is linked to.</summary>
     [JsonPropertyName("relationships")]
-    public JsonElement? Relationships { get; init; }
+    public JsonApiRelationships? Relationships { get; init; }
 }

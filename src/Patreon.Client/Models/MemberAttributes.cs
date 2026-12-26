@@ -3,69 +3,69 @@ using System.Text.Json.Serialization;
 namespace Patreon.Client.Models;
 
 /// <summary>
-/// Attributes of a Patreon campaign member resource (API v2).
+/// A person's membership of a campaign. An attribute is null when it was not asked for or Patreon has no value.
 /// </summary>
 public sealed class MemberAttributes
 {
-    /// <summary>Gets the member's full name.</summary>
+    /// <summary>Gets the member's name.</summary>
     [JsonPropertyName("full_name")]
     public string? FullName { get; init; }
 
-    /// <summary>Gets the member's email address.</summary>
+    /// <summary>
+    /// Gets the member's email address. Needs the <c>campaigns.members[email]</c> scope and is only returned when asked
+    /// for by name.
+    /// </summary>
     [JsonPropertyName("email")]
     public string? Email { get; init; }
 
+    /// <summary>Gets the creator's note about the member.</summary>
+    [JsonPropertyName("note")]
+    public string? Note { get; init; }
+
     /// <summary>
-    /// Gets the patron's current status.
-    /// Values: <c>active_patron</c>, <c>declined_patron</c>, <c>former_patron</c>, or <see langword="null"/>.
+    /// Gets the state: <c>active_patron</c>, <c>declined_patron</c> or <c>former_patron</c>; <see langword="null"/> for
+    /// someone who never paid.
     /// </summary>
     [JsonPropertyName("patron_status")]
     public string? PatronStatus { get; init; }
 
-    /// <summary>Gets the total amount the patron is currently entitled to, in cents.</summary>
+    /// <summary>Gets what the member's tiers are worth now, in cents of the campaign's currency.</summary>
     [JsonPropertyName("currently_entitled_amount_cents")]
-    public int CurrentlyEntitledAmountCents { get; init; }
+    public int? CurrentlyEntitledAmountCents { get; init; }
 
-    /// <summary>Gets the total lifetime support amount for this campaign, in cents.</summary>
+    /// <summary>Gets what the member pays at the next charge, in cents.</summary>
+    [JsonPropertyName("will_pay_amount_cents")]
+    public int? WillPayAmountCents { get; init; }
+
+    /// <summary>Gets what the member has paid the campaign so far, in cents.</summary>
     [JsonPropertyName("campaign_lifetime_support_cents")]
-    public int CampaignLifetimeSupportCents { get; init; }
+    public int? CampaignLifetimeSupportCents { get; init; }
 
-    /// <summary>Gets the date of the most recent charge attempt.</summary>
+    /// <summary>Gets when the member was last charged.</summary>
     [JsonPropertyName("last_charge_date")]
-    public string? LastChargeDate { get; init; }
+    public DateTimeOffset? LastChargeDate { get; init; }
 
-    /// <summary>
-    /// Gets the result of the most recent charge attempt.
-    /// Values: <c>Paid</c>, <c>Declined</c>, <c>Deleted</c>, <c>Pending</c>, <c>Refunded</c>, <c>Fraud</c>, <c>Other</c>.
-    /// </summary>
+    /// <summary>Gets how that charge went, for example <c>Paid</c> or <c>Declined</c>.</summary>
     [JsonPropertyName("last_charge_status")]
     public string? LastChargeStatus { get; init; }
 
-    /// <summary>Gets the date of the next scheduled charge.</summary>
+    /// <summary>Gets when the member is charged next.</summary>
     [JsonPropertyName("next_charge_date")]
-    public string? NextChargeDate { get; init; }
+    public DateTimeOffset? NextChargeDate { get; init; }
 
-    /// <summary>Gets the date the pledge relationship began.</summary>
-    [JsonPropertyName("pledge_relationship_start")]
-    public string? PledgeRelationshipStart { get; init; }
-
-    /// <summary>Gets the pledge cadence in months (1 = monthly, 12 = annual).</summary>
+    /// <summary>Gets the months between two charges.</summary>
     [JsonPropertyName("pledge_cadence")]
     public int? PledgeCadence { get; init; }
 
-    /// <summary>Gets the amount the patron will pay at the next charge, in cents.</summary>
-    [JsonPropertyName("will_pay_amount_cents")]
-    public int WillPayAmountCents { get; init; }
+    /// <summary>Gets when the member's first pledge began.</summary>
+    [JsonPropertyName("pledge_relationship_start")]
+    public DateTimeOffset? PledgeRelationshipStart { get; init; }
 
-    /// <summary>Gets a value indicating whether the patron is on a free trial.</summary>
+    /// <summary>Gets a value indicating whether the member is on a free trial.</summary>
     [JsonPropertyName("is_free_trial")]
-    public bool IsFreeTrial { get; init; }
+    public bool? IsFreeTrial { get; init; }
 
-    /// <summary>Gets a value indicating whether the membership was gifted.</summary>
+    /// <summary>Gets a value indicating whether someone gave the member their membership.</summary>
     [JsonPropertyName("is_gifted")]
-    public bool IsGifted { get; init; }
-
-    /// <summary>Gets the creator's private note about this member.</summary>
-    [JsonPropertyName("note")]
-    public string? Note { get; init; }
+    public bool? IsGifted { get; init; }
 }

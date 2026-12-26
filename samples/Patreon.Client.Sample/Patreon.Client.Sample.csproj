@@ -1,19 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-    <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <UserSecretsId>Patreon.Client.Sample</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Patreon.Client\Patreon.Client.csproj" />
-    <ProjectReference Include="..\..\src\Patreon.Client.AspNetCore\Patreon.Client.AspNetCore.csproj" />
-    <ProjectReference Include="..\..\src\Patreon.Client.DependencyInjection\Patreon.Client.DependencyInjection.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="DevTunnels.Client" />
-    <PackageReference Include="Spectre.Console" />
+    <ProjectReference Include="../../src/Patreon.Client/Patreon.Client.csproj" />
+    <ProjectReference Include="../../src/Patreon.Client.AspNetCore/Patreon.Client.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/Patreon.Client.DependencyInjection/Patreon.Client.DependencyInjection.csproj" />
   </ItemGroup>
 </Project>

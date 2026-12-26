@@ -4,75 +4,69 @@ using System.Text.Json.Serialization;
 namespace Patreon.Client.Models;
 
 /// <summary>
-/// Attributes of a Patreon benefit resource (API v2).
-/// Benefits describe what patrons receive in return for pledging to a tier.
-/// Retrieve by including <c>benefits</c> when fetching a campaign or tier resource.
+/// What members get for a tier. An attribute is null when it was not asked for or Patreon has no value.
 /// </summary>
 public sealed class BenefitAttributes
 {
-    /// <summary>Gets the benefit title.</summary>
+    /// <summary>Gets the title.</summary>
     [JsonPropertyName("title")]
     public string? Title { get; init; }
 
-    /// <summary>Gets the benefit description.</summary>
+    /// <summary>Gets the description.</summary>
     [JsonPropertyName("description")]
     public string? Description { get; init; }
 
-    /// <summary>
-    /// Gets the benefit type.
-    /// Built-in values include <c>custom</c>; some integrations expose additional types.
-    /// </summary>
+    /// <summary>Gets the kind of benefit, for example <c>custom</c>.</summary>
     [JsonPropertyName("benefit_type")]
     public string? BenefitType { get; init; }
 
-    /// <summary>Gets the date/time this benefit was created.</summary>
-    [JsonPropertyName("created_at")]
-    public string? CreatedAt { get; init; }
-
     /// <summary>
-    /// Gets the rule type that governs when deliverables for this benefit are due.
-    /// Common values: <c>monthly</c>, <c>per_post</c>.
+    /// Gets when its deliverables are due, for example <c>eom_monthly</c> or <c>one_time_immediate</c>.
     /// </summary>
     [JsonPropertyName("rule_type")]
     public string? RuleType { get; init; }
 
-    /// <summary>Gets a value indicating whether this benefit is currently published and visible to patrons.</summary>
+    /// <summary>Gets when the benefit was created.</summary>
+    [JsonPropertyName("created_at")]
+    public DateTimeOffset? CreatedAt { get; init; }
+
+    /// <summary>Gets a value indicating whether the benefit is published.</summary>
     [JsonPropertyName("is_published")]
-    public bool IsPublished { get; init; }
+    public bool? IsPublished { get; init; }
 
-    /// <summary>Gets a value indicating whether this benefit has been deleted by the creator.</summary>
+    /// <summary>Gets a value indicating whether the benefit was deleted.</summary>
     [JsonPropertyName("is_deleted")]
-    public bool IsDeleted { get; init; }
+    public bool? IsDeleted { get; init; }
 
-    /// <summary>Gets a value indicating whether this benefit has ended (past its end date).</summary>
+    /// <summary>Gets a value indicating whether the benefit is closed to new patrons.</summary>
     [JsonPropertyName("is_ended")]
-    public bool IsEnded { get; init; }
+    public bool? IsEnded { get; init; }
 
-    /// <summary>Gets the number of tiers this benefit is attached to.</summary>
+    /// <summary>Gets how many tiers have the benefit.</summary>
     [JsonPropertyName("tiers_count")]
-    public int TiersCount { get; init; }
+    public int? TiersCount { get; init; }
 
-    /// <summary>Gets the number of deliverables due today for this benefit.</summary>
+    /// <summary>Gets how many deliverables are due today.</summary>
     [JsonPropertyName("deliverables_due_today_count")]
-    public int DeliverablesDueTodayCount { get; init; }
+    public int? DeliverablesDueTodayCount { get; init; }
 
-    /// <summary>Gets the number of deliverables already marked as delivered for this benefit.</summary>
+    /// <summary>Gets how many deliverables were delivered.</summary>
     [JsonPropertyName("delivered_deliverables_count")]
-    public int DeliveredDeliverablesCount { get; init; }
+    public int? DeliveredDeliverablesCount { get; init; }
 
-    /// <summary>Gets the number of deliverables not yet marked as delivered for this benefit.</summary>
+    /// <summary>Gets how many deliverables are still to be delivered.</summary>
     [JsonPropertyName("not_delivered_deliverables_count")]
-    public int NotDeliveredDeliverablesCount { get; init; }
+    public int? NotDeliveredDeliverablesCount { get; init; }
 
-    /// <summary>Gets the date/time the next deliverable for this benefit is due, if applicable.</summary>
+    /// <summary>Gets when the next deliverable is due.</summary>
     [JsonPropertyName("next_deliverable_due_date")]
-    public string? NextDeliverableDueDate { get; init; }
+    public DateTimeOffset? NextDeliverableDueDate { get; init; }
 
-    /// <summary>Gets an external ID if this benefit is managed by a third-party app integration.</summary>
+    /// <summary>Gets the benefit's id in the app that manages it.</summary>
     [JsonPropertyName("app_external_id")]
     public string? AppExternalId { get; init; }
 
-    /// <summary>Gets extra app-specific metadata for this benefit as raw JSON.</summary>
+    /// <summary>Gets what the app that manages the benefit stored with it, in a shape only that app knows.</summary>
     [JsonPropertyName("app_meta")]
     public JsonElement? AppMeta { get; init; }
 }

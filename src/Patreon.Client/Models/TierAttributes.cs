@@ -2,60 +2,70 @@ using System.Text.Json.Serialization;
 
 namespace Patreon.Client.Models;
 
-/// <summary>
-/// Attributes of a Patreon campaign tier resource (API v2).
-/// </summary>
+/// <summary>A tier of a campaign. An attribute is null when it was not asked for or Patreon has no value.</summary>
 public sealed class TierAttributes
 {
-    /// <summary>Gets the tier title.</summary>
+    /// <summary>Gets the title.</summary>
     [JsonPropertyName("title")]
     public string? Title { get; init; }
 
-    /// <summary>Gets the tier description.</summary>
+    /// <summary>Gets the description, as HTML.</summary>
     [JsonPropertyName("description")]
     public string? Description { get; init; }
 
-    /// <summary>Gets the pledge amount for this tier, in cents.</summary>
+    /// <summary>Gets the price in cents.</summary>
     [JsonPropertyName("amount_cents")]
-    public int AmountCents { get; init; }
+    public int? AmountCents { get; init; }
 
-    /// <summary>Gets the current number of patrons at this tier.</summary>
+    /// <summary>Gets how many patrons have the tier.</summary>
     [JsonPropertyName("patron_count")]
-    public int PatronCount { get; init; }
+    public int? PatronCount { get; init; }
 
-    /// <summary>Gets a value indicating whether this tier is currently published.</summary>
+    /// <summary>Gets how many posts the tier can read.</summary>
+    [JsonPropertyName("post_count")]
+    public int? PostCount { get; init; }
+
+    /// <summary>Gets a value indicating whether the tier is published.</summary>
     [JsonPropertyName("published")]
-    public bool Published { get; init; }
+    public bool? Published { get; init; }
 
-    /// <summary>Gets the date/time this tier was published.</summary>
-    [JsonPropertyName("published_at")]
-    public string? PublishedAt { get; init; }
-
-    /// <summary>Gets the date/time this tier was created.</summary>
+    /// <summary>Gets when the tier was created.</summary>
     [JsonPropertyName("created_at")]
-    public string? CreatedAt { get; init; }
+    public DateTimeOffset? CreatedAt { get; init; }
 
-    /// <summary>Gets the URL for this tier.</summary>
+    /// <summary>Gets when the tier was last changed.</summary>
+    [JsonPropertyName("edited_at")]
+    public DateTimeOffset? EditedAt { get; init; }
+
+    /// <summary>Gets when the tier was published.</summary>
+    [JsonPropertyName("published_at")]
+    public DateTimeOffset? PublishedAt { get; init; }
+
+    /// <summary>Gets when the tier was withdrawn.</summary>
+    [JsonPropertyName("unpublished_at")]
+    public DateTimeOffset? UnpublishedAt { get; init; }
+
+    /// <summary>Gets the address to join the tier at.</summary>
     [JsonPropertyName("url")]
-    public string? Url { get; init; }
+    public Uri? Url { get; init; }
 
-    /// <summary>Gets the URL of the tier image.</summary>
+    /// <summary>Gets the picture's address.</summary>
     [JsonPropertyName("image_url")]
-    public string? ImageUrl { get; init; }
+    public Uri? ImageUrl { get; init; }
 
-    /// <summary>Gets the maximum number of patrons allowed at this tier, or <see langword="null"/> for unlimited.</summary>
+    /// <summary>Gets how many patrons the tier can have.</summary>
     [JsonPropertyName("user_limit")]
     public int? UserLimit { get; init; }
 
-    /// <summary>Gets the number of remaining slots at this tier, or <see langword="null"/> if unlimited.</summary>
+    /// <summary>Gets how many places are left.</summary>
     [JsonPropertyName("remaining")]
     public int? Remaining { get; init; }
 
-    /// <summary>Gets a value indicating whether this tier requires a shipping address.</summary>
+    /// <summary>Gets a value indicating whether the tier needs a postal address.</summary>
     [JsonPropertyName("requires_shipping")]
-    public bool RequiresShipping { get; init; }
+    public bool? RequiresShipping { get; init; }
 
-    /// <summary>Gets the Discord role IDs that patrons at this tier receive.</summary>
+    /// <summary>Gets the Discord roles the tier gives.</summary>
     [JsonPropertyName("discord_role_ids")]
     public IReadOnlyList<string>? DiscordRoleIds { get; init; }
 }

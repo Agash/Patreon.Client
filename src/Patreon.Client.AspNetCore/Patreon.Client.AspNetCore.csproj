@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
     <IsAotCompatible>true</IsAotCompatible>
@@ -6,26 +6,16 @@
     <PackageId>Patreon.Client.AspNetCore</PackageId>
     <Title>Patreon.Client.AspNetCore</Title>
     <Description>ASP.NET Core minimal API endpoint extensions for Patreon.Client webhook ingestion.</Description>
-    <MinVerTagPrefix>v</MinVerTagPrefix>
-    <EmbedUntrackedSources>true</EmbedUntrackedSources>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Patreon.Client\Patreon.Client.csproj" />
+    <ProjectReference Include="../Patreon.Client/Patreon.Client.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference
-      Include="$(WebhookAbstractionsProject)"
-      Condition="'$(UseLocalWebhookAbstractions)' == 'true'"
-    />
-    <PackageReference
-      Include="Agash.Webhook.Abstractions"
-      Condition="'$(UseLocalWebhookAbstractions)' != 'true'"
-    />
-    <PackageReference Include="MinVer" PrivateAssets="all" />
+    <PackageReference Include="Agash.Webhook.AspNetCore" />
     <PackageReference Include="DotNet.ReproducibleBuilds" PrivateAssets="all" />
+    <PackageReference Include="MinVer" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
