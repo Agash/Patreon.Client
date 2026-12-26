@@ -1,155 +1,95 @@
 # Patreon.Client
 
 [![NuGet](https://img.shields.io/nuget/v/Patreon.Client.svg?include_prereleases)](https://www.nuget.org/packages/Patreon.Client/)
-[![CI](https://github.com/Agash/Patreon.Client/actions/workflows/build.yml/badge.svg)](https://github.com/Agash/Patreon.Client/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.txt)
 
-A modern .NET 11 client library for the **Patreon API v2** with full webhook support, JSON:API relationship resolution, and automatic webhook management.
+The [Patreon API v2](https://docs.patreon.com/) and its webhooks for .NET, with typed resources and relationships.
 
-## Features
+| Package | Holds |
+| --- | --- |
+| `Patreon.Client` | The API client, sign-in, the webhook handler and the models. |
+| `Patreon.Client.AspNetCore` | `MapPatreonWebhook` for ASP.NET Core. |
+| `Patreon.Client.DependencyInjection` | `AddPatreonClient` for the service collection. |
 
-- **Typed JSON:API deserialization** — `JsonApiDocument<T>` envelopes with cursor-paginated `IAsyncEnumerable` for member lists
-- **Relationship resolution** — `JsonApiIncludedIndex` lets you resolve side-loaded `included` resources by `(type, id)` in O(1)
-- **HMAC-MD5 webhook verification** — per Patreon's specification
-- **All 9 webhook event types** — members create/update/delete, pledge create/update/delete, posts publish/update/delete
-- **Webhook management API** — create, list, update, and delete webhooks programmatically (auto-registration)
-- **REST endpoints** — identity, campaigns, members (paginated), posts, tiers, webhooks
-- **`IHttpClientFactory`-backed** — no static `HttpClient`, proper lifetime management
-- **`Microsoft.Extensions.*`-native** — `IOptions<T>`, `ILogger<T>`, DI extensions
-- **.NET 11 / C# 15** — `System.Text.Json` source generation, no Newtonsoft.Json
+All run on .NET 11 and .NET 10 and are ready for Native AOT.
 
-## Packages
-
-| Package | Description |
-|---------|-------------|
-| `Patreon.Client` | Core library — API client, webhook handler, models |
-| `Patreon.Client.DependencyInjection` | `IServiceCollection` extensions |
-| `Patreon.Client.AspNetCore` | `IEndpointRouteBuilder.MapPatreonWebhook()` minimal API extension |
-
-## Quick Start — Webhook Receiver
+## Call the API
 
 ```csharp
-// Program.cs (ASP.NET Core minimal API)
-using Patreon.Client.DependencyInjection;
-using Patreon.Client.AspNetCore;
+builder.Services.AddPatreonClient(options => options.AccessToken = builder.Configuration["Patreon:AccessToken"]!);
 
-var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddPatreonClient(options =>
+IPatreonApiClient patreon = app.Services.GetRequiredService<IPatreonApiClient>();
+PatreonSelection selection = new() { Include = ["currently_entitled_tiers"] };
+await foreach (var page in patreon.GetCampaignMembersAsync(campaignId, selection))
 {
-    options.AccessToken = builder.Configuration["Patreon:AccessToken"]!;
-});
-
-var app = builder.Build();
-
-app.MapPatreonWebhook("/webhooks/patreon", options =>
-{
-    options.ResolveWebhookOptionsAsync = (ctx, ct) => ValueTask.FromResult(
-        new PatreonWebhookOptions { WebhookSecret = builder.Configuration["Patreon:WebhookSecret"]! });
-
-    options.OnEventAsync = async (evt, ctx, ct) =>
+    JsonApiIncludedIndex included = new(page.Included);
+    foreach (var member in page.Data ?? [])
     {
-        if (evt is PatreonMemberWebhookEvent member)
-        {
-            Console.WriteLine($"Member {member.EventType}: {member.Attributes?.FullName}");
+        var tiers = included.FindAll<TierAttributes>(member.Relationships?.CurrentlyEntitledTiers);
+        Console.WriteLine($"{member.Attributes?.FullName}: {string.Join(", ", tiers.Select(tier => tier.Attributes?.Title))}");
+    }
+}
+```
 
-            // Access relationship data
-            var index = new JsonApiIncludedIndex(member.Document?.Included);
-            // Resolve entitled tiers from the relationships object...
-        }
-    };
+- Patreon returns only the attributes a request names. The client asks for all of them except email addresses; name those
+  yourself through `PatreonSelection.Fields`.
+- `Include` brings related resources along, and `JsonApiIncludedIndex` finds them by relationship.
+- A refusal throws `PatreonApiException` with Patreon's errors.
+
+It covers the identity, campaigns, tiers, benefits, members, posts, lives and webhooks.
+
+## Sign in
+
+```csharp
+PatreonOAuthClient signIn = new(httpClient, new PatreonOAuthOptions
+{
+    ClientId = "client-id",
+    ClientSecret = "client-secret",
+    RedirectUri = new Uri("https://example.com/patreon/callback"),
 });
-
-app.Run();
+Uri address = signIn.BuildAuthorizationUrl([PatreonScopes.Identity, PatreonScopes.Campaigns], state);
+PatreonToken token = await signIn.ExchangeCodeAsync(code);
 ```
 
-## Relationship Resolution
+A refresh token works once: store the token `RefreshAsync` returns.
 
-Patreon uses the [JSON:API](https://jsonapi.org/) specification. Webhook payloads include a `data.relationships` object with references to related resources, and an `included` array with the full resource objects.
+## Receive webhooks
 
 ```csharp
-// Resolve side-loaded tier from a member webhook event
-PatreonMemberWebhookEvent evt = ...;
-var index = new JsonApiIncludedIndex(evt.Document?.Included);
-
-// Get IDs from relationships (raw JsonElement)
-// evt.Document?.Data?.Relationships contains the JSON:API relationships object
-
-// Resolve a tier by known ID
-TierAttributes? tier = index.TryGetAttributesAs<TierAttributes>("tier", "tier-id-123");
-if (tier is not null)
+PatreonWebhookOptions options = new() { WebhookSecret = builder.Configuration["Patreon:WebhookSecret"]! };
+app.MapPatreonWebhook("/webhooks/patreon", options, (received, context, ct) =>
 {
-    Console.WriteLine($"Tier: {tier.Title} (${tier.AmountCents / 100.0:F2}/mo)");
-}
+    if (received is PatreonMembershipWebhookEvent membership)
+    {
+        Console.WriteLine($"{membership.EventType}: {membership.Attributes?.FullName}");
+    }
+
+    return Task.CompletedTask;
+});
 ```
 
-## Webhook Management (Auto-Registration)
+| Triggers | Event |
+| --- | --- |
+| `members:create`, `members:update`, `members:delete` | `PatreonMemberWebhookEvent` |
+| `members:pledge:create`, `members:pledge:update`, `members:pledge:delete` | `PatreonPledgeWebhookEvent` |
+| `posts:publish`, `posts:update`, `posts:delete` | `PatreonPostWebhookEvent` |
+
+Register the address through the API and keep the secret it returns:
 
 ```csharp
-// Create a webhook (secret only returned once — save it!)
-var client = serviceProvider.GetRequiredService<IPatreonApiClient>();
-var webhook = await client.CreateWebhookAsync(
-    uri: "https://your-tunnel.devtunnels.ms/webhooks/patreon",
-    triggers: ["members:create", "members:pledge:create", "members:pledge:update"]);
-
-Console.WriteLine($"Webhook ID: {webhook?.Data?.Id}");
-Console.WriteLine($"Signing secret: {webhook?.Data?.Attributes?.Secret}"); // Save this!
-
-// List existing webhooks
-var webhooks = await client.GetWebhooksAsync();
-
-// Unpause after failures
-await client.UpdateWebhookAsync(webhookId, paused: false);
-
-// Delete
-await client.DeleteWebhookAsync(webhookId);
+var webhook = await patreon.CreateWebhookAsync(
+    campaignId, new Uri("https://example.com/webhooks/patreon"), PatreonWebhookTriggers.All);
+string? secret = webhook.Data?.Attributes?.Secret;
 ```
 
-## Supported Webhook Event Types
+Patreon pauses a webhook whose deliveries keep failing; `UpdateWebhookAsync(id, paused: false)` resumes it.
 
-| Event | Type |
-|-------|------|
-| Member joined | `members:create` |
-| Member updated | `members:update` |
-| Member left | `members:delete` |
-| Pledge created | `members:pledge:create` |
-| Pledge updated | `members:pledge:update` |
-| Pledge deleted | `members:pledge:delete` |
-| Post published | `posts:publish` |
-| Post updated | `posts:update` |
-| Post deleted | `posts:delete` |
+Outside ASP.NET Core, read the request into a `WebhookRequest` and call `PatreonWebhookHandler.HandleAsync`.
 
-## REST API
+## Development
 
-```csharp
-var client = serviceProvider.GetRequiredService<IPatreonApiClient>();
-
-// Get authenticated user
-var identity = await client.GetIdentityAsync(fields: ["full_name", "email"]);
-
-// Get all campaigns
-var campaigns = await client.GetCampaignsAsync(
-    fields: ["name", "patron_count", "url"],
-    include: ["tiers"]);
-
-// Page through all members
-await foreach (var member in client.GetCampaignMembersAsync(
-    campaignId,
-    fields: ["full_name", "patron_status", "currently_entitled_amount_cents"],
-    include: ["currently_entitled_tiers", "user"],
-    pageSize: 100))
-{
-    Console.WriteLine($"{member.Attributes?.FullName}: {member.Attributes?.PatronStatus}");
-}
-
-// Get a campaign's tiers
-var tiers = await client.GetCampaignTiersAsync(campaignId,
-    tierFields: ["title", "amount_cents", "patron_count"]);
+```bash
+dotnet test --solution Patreon.Client.slnx
 ```
 
-## Webhook Signature Verification
-
-Patreon signs webhook deliveries using **HMAC-MD5** (per Patreon's specification). The signature is in the `X-Patreon-Signature` header as a lowercase hex string. This library verifies it automatically using `System.Security.Cryptography.HMACMD5` with a timing-safe comparison.
-
-## License
-
-MIT
+[The sample](samples/Patreon.Client.Sample) prints every webhook.
