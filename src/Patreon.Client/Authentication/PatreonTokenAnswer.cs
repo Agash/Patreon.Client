@@ -1,0 +1,29 @@
+using System.Text.Json.Serialization;
+
+namespace Patreon.Client.Authentication;
+
+/// <summary>What Patreon's token endpoint answers. The lifetime is in seconds.</summary>
+internal sealed record PatreonTokenAnswer
+{
+    [JsonPropertyName("access_token")]
+    public required string AccessToken { get; init; }
+
+    [JsonPropertyName("expires_in")]
+    public required int ExpiresIn { get; init; }
+
+    [JsonPropertyName("refresh_token")]
+    public required string RefreshToken { get; init; }
+
+    [JsonPropertyName("scope")]
+    public string? Scope { get; init; }
+
+    /// <summary>The token, its lifetime counted from <paramref name="now"/>.</summary>
+    public PatreonToken ToToken(DateTimeOffset now) =>
+        new()
+        {
+            AccessToken = AccessToken,
+            ExpiresAt = now.AddSeconds(ExpiresIn),
+            RefreshToken = RefreshToken,
+            Scope = Scope,
+        };
+}

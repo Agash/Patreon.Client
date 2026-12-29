@@ -104,13 +104,13 @@ public sealed class PatreonOAuthClient(
             .SendAsync(request, cancellationToken)
             .ConfigureAwait(false);
         _ = response.EnsureSuccessStatusCode();
-        PatreonToken token = await response
+        PatreonTokenAnswer answer = await response
             .Content.ReadFromJsonAsync(
-                PatreonRequestJsonContext.Default.PatreonToken,
+                PatreonRequestJsonContext.Default.PatreonTokenAnswer,
                 cancellationToken
             )
             .ConfigureAwait(false)
             ?? throw new JsonException("Patreon answered the token request with null.");
-        return token with { ExpiresAt = _time.GetUtcNow().AddSeconds(token.ExpiresInSeconds) };
+        return answer.ToToken(_time.GetUtcNow());
     }
 }

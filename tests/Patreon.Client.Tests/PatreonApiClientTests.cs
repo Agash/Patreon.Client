@@ -166,7 +166,7 @@ public sealed class PatreonApiClientTests(TestContext testContext)
         JsonApiDocument<LiveAttributes> live = await Api(http)
             .UpdateLiveAsync(
                 "1235",
-                new PatreonLiveChange { State = PatreonLiveStates.Live },
+                new PatreonLiveChange { State = PatreonLiveState.Live },
                 testContext.CancellationToken
             );
 
@@ -176,7 +176,7 @@ public sealed class PatreonApiClientTests(TestContext testContext)
         );
         Assert.IsNotNull(live.Data);
         Assert.IsNotNull(live.Data.Attributes);
-        Assert.AreEqual(PatreonLiveStates.Live, live.Data.Attributes.State);
+        Assert.AreEqual(PatreonLiveState.Live, live.Data.Attributes.State);
     }
 
     [TestMethod]

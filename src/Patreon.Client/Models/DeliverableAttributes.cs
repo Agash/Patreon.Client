@@ -7,9 +7,9 @@ namespace Patreon.Client.Models;
 /// </summary>
 public sealed class DeliverableAttributes
 {
-    /// <summary>Gets the state: <c>delivered</c>, <c>not_delivered</c> or <c>wont_deliver</c>.</summary>
+    /// <summary>Gets how far it is.</summary>
     [JsonPropertyName("delivery_status")]
-    public string? DeliveryStatus { get; init; }
+    public PatreonDeliveryStatus? DeliveryStatus { get; init; }
 
     /// <summary>Gets when it is due.</summary>
     [JsonPropertyName("due_at")]

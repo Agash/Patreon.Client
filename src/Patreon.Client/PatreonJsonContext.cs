@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
+using Patreon.Client.Internal;
 using Patreon.Client.JsonApi;
 using Patreon.Client.Models;
 
@@ -9,6 +10,14 @@ namespace Patreon.Client;
 // A repeated key fails: another reader of the same signed body could take the other value.
 [JsonSourceGenerationOptions(
     AllowDuplicateProperties = false,
+    Converters = [
+        typeof(LenientEnumConverter<PatreonDeliveryStatus>),
+        typeof(LenientEnumConverter<PatreonLiveState>),
+        typeof(LenientEnumConverter<PatreonPatronStatus>),
+        typeof(LenientEnumConverter<PatreonPaymentStatus>),
+        typeof(LenientEnumConverter<PatreonPledgeEventType>),
+        typeof(LenientEnumConverter<PatreonPledgePaymentStatus>),
+    ],
     NumberHandling = JsonNumberHandling.AllowReadingFromString,
     RespectNullableAnnotations = true,
     RespectRequiredConstructorParameters = true

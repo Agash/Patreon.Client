@@ -13,9 +13,9 @@ public sealed class LiveAttributes
     [JsonPropertyName("description")]
     public string? Description { get; init; }
 
-    /// <summary>Gets the state, one of <see cref="PatreonLiveStates"/>.</summary>
+    /// <summary>Gets how far it is.</summary>
     [JsonPropertyName("state")]
-    public string? State { get; init; }
+    public PatreonLiveState? State { get; init; }
 
     /// <summary>Gets when it is planned to start.</summary>
     [JsonPropertyName("scheduled_for")]

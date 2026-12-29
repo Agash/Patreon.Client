@@ -23,11 +23,10 @@ public sealed class MemberAttributes
     public string? Note { get; init; }
 
     /// <summary>
-    /// Gets the state: <c>active_patron</c>, <c>declined_patron</c> or <c>former_patron</c>; <see langword="null"/> for
-    /// someone who never paid.
+    /// Gets whether the member pays; <see langword="null"/> for someone who never did.
     /// </summary>
     [JsonPropertyName("patron_status")]
-    public string? PatronStatus { get; init; }
+    public PatreonPatronStatus? PatronStatus { get; init; }
 
     /// <summary>Gets what the member's tiers are worth now, in cents of the campaign's currency.</summary>
     [JsonPropertyName("currently_entitled_amount_cents")]
@@ -45,9 +44,9 @@ public sealed class MemberAttributes
     [JsonPropertyName("last_charge_date")]
     public DateTimeOffset? LastChargeDate { get; init; }
 
-    /// <summary>Gets how that charge went, for example <c>Paid</c> or <c>Declined</c>.</summary>
+    /// <summary>Gets how that charge went.</summary>
     [JsonPropertyName("last_charge_status")]
-    public string? LastChargeStatus { get; init; }
+    public PatreonPaymentStatus? LastChargeStatus { get; init; }
 
     /// <summary>Gets when the member is charged next.</summary>
     [JsonPropertyName("next_charge_date")]

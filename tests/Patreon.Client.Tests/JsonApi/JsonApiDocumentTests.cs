@@ -43,7 +43,7 @@ public sealed class JsonApiDocumentTests
         Assert.AreEqual("member", doc.Data.Type);
         Assert.IsNotNull(doc.Data.Attributes);
         Assert.AreEqual("Alice", doc.Data.Attributes.FullName);
-        Assert.AreEqual("active_patron", doc.Data.Attributes.PatronStatus);
+        Assert.AreEqual(PatreonPatronStatus.ActivePatron, doc.Data.Attributes.PatronStatus);
         Assert.AreEqual(300, doc.Data.Attributes.CurrentlyEntitledAmountCents);
         Assert.AreEqual(900, doc.Data.Attributes.CampaignLifetimeSupportCents);
     }

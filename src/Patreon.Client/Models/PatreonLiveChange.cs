@@ -6,10 +6,11 @@ namespace Patreon.Client.Models;
 public sealed record PatreonLiveChange
 {
     /// <summary>
-    /// Gets the state, one of <see cref="PatreonLiveStates"/>. A new live stream needs one: planned or live.
+    /// Gets the state. A new live stream needs <see cref="PatreonLiveState.PreLive"/> or
+    /// <see cref="PatreonLiveState.Live"/>.
     /// </summary>
     [JsonPropertyName("state")]
-    public string? State { get; init; }
+    public PatreonLiveState? State { get; init; }
 
     /// <summary>Gets the title.</summary>
     [JsonPropertyName("title")]

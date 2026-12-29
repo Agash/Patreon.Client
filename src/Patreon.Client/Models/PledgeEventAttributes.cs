@@ -7,12 +7,9 @@ namespace Patreon.Client.Models;
 /// </summary>
 public sealed class PledgeEventAttributes
 {
-    /// <summary>
-    /// Gets what happened: <c>pledge_start</c>, <c>pledge_upgrade</c>, <c>pledge_downgrade</c>, <c>pledge_delete</c> or
-    /// <c>subscription</c>.
-    /// </summary>
+    /// <summary>Gets what happened.</summary>
     [JsonPropertyName("type")]
-    public string? Type { get; init; }
+    public PatreonPledgeEventType? Type { get; init; }
 
     /// <summary>Gets when it happened.</summary>
     [JsonPropertyName("date")]
@@ -26,13 +23,13 @@ public sealed class PledgeEventAttributes
     [JsonPropertyName("currency_code")]
     public string? CurrencyCode { get; init; }
 
-    /// <summary>Gets the state of the payment, for example <c>Paid</c>, <c>Declined</c> or <c>Refunded</c>.</summary>
+    /// <summary>Gets how the payment went.</summary>
     [JsonPropertyName("payment_status")]
-    public string? PaymentStatus { get; init; }
+    public PatreonPaymentStatus? PaymentStatus { get; init; }
 
-    /// <summary>Gets the state of the pledge's payment, for example <c>valid</c> or <c>declined</c>.</summary>
+    /// <summary>Gets how the pledge's payment stands.</summary>
     [JsonPropertyName("pledge_payment_status")]
-    public string? PledgePaymentStatus { get; init; }
+    public PatreonPledgePaymentStatus? PledgePaymentStatus { get; init; }
 
     /// <summary>Gets the id of the tier it is about.</summary>
     [JsonPropertyName("tier_id")]
