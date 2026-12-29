@@ -15,6 +15,11 @@ namespace Patreon.Client.Webhooks;
 public sealed class PatreonWebhookHandler
     : WebhookHandler<PatreonWebhookEvent, PatreonWebhookOptions>
 {
+    private static readonly JsonDocumentOptions _strict = new()
+    {
+        AllowDuplicateProperties = false,
+    };
+
     /// <inheritdoc/>
     protected override Task<WebhookHandleResult<PatreonWebhookEvent>> HandleDeliveryAsync(
         WebhookRequest request,
@@ -115,7 +120,7 @@ public sealed class PatreonWebhookHandler
 
             default:
             {
-                var payload = JsonElement.Parse(body);
+                var payload = JsonElement.Parse(body, _strict);
                 return new PatreonUnknownWebhookEvent
                 {
                     EventType = eventType,

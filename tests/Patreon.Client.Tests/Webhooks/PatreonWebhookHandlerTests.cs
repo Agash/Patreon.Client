@@ -158,6 +158,7 @@ public sealed class PatreonWebhookHandlerTests(TestContext testContext)
     [DataRow("{ this is not valid json !!!", "members:create")]
     [DataRow("[ 1", "some:future:event")]
     [DataRow("""{ "data": { "id": "1", "id": "2", "type": "member" } }""", "members:create")]
+    [DataRow("""{ "data": { "id": "1", "id": "2" } }""", "some:future:event")]
     public async Task HandleAsync_UnreadablePayload_Returns400AndSaysWhy(
         string body,
         string eventType
