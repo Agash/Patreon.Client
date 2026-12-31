@@ -47,6 +47,7 @@ public sealed class PatreonOAuthClientTests(TestContext testContext)
             handler.Body
         );
         Assert.AreEqual("access", token.AccessToken);
+        Assert.AreSequenceEqual([PatreonScopes.Campaigns, PatreonScopes.Identity], token.Scopes);
     }
 
     [TestMethod]
@@ -91,7 +92,7 @@ public sealed class PatreonOAuthClientTests(TestContext testContext)
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
-                    """{"access_token":"access","refresh_token":"next","expires_in":"2678400","scope":"campaigns","token_type":"Bearer"}""",
+                    """{"access_token":"access","refresh_token":"next","expires_in":"2678400","scope":"campaigns identity","token_type":"Bearer"}""",
                     Encoding.UTF8,
                     "application/json"
                 ),

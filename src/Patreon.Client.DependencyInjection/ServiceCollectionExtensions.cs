@@ -34,10 +34,10 @@ public static class ServiceCollectionExtensions
         _ = services.AddHttpClient<IPatreonApiClient, PatreonApiClient>(
             static (provider, client) =>
             {
-                string token = provider
+                string? token = provider
                     .GetRequiredService<IOptionsMonitor<PatreonClientOptions>>()
                     .CurrentValue.AccessToken;
-                if (token.Length > 0)
+                if (!string.IsNullOrEmpty(token))
                 {
                     client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
                         "Bearer",

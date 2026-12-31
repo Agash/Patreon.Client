@@ -6,8 +6,8 @@ namespace Patreon.Client.Options;
 public sealed class PatreonClientOptions
 {
     /// <summary>
-    /// Gets or sets the OAuth 2.0 access token used to authenticate API requests.
-    /// This is the creator's access token obtained through the Patreon OAuth flow.
+    /// Gets or sets the access token requests are signed in with: the creator's token of the app, or one from
+    /// <see cref="Authentication.PatreonOAuthClient"/>. Null when only webhooks are received.
     /// </summary>
-    public string AccessToken { get; set; } = string.Empty;
+    public string? AccessToken { get; set; }
 }

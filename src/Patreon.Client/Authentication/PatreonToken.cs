@@ -12,8 +12,8 @@ public sealed record PatreonToken
     /// <summary>Gets the token that gets the next one. It works once: store the new one after each refresh.</summary>
     public required string RefreshToken { get; init; }
 
-    /// <summary>Gets the granted scopes, separated by spaces.</summary>
-    public string? Scope { get; init; }
+    /// <summary>Gets what the user allowed, from <see cref="PatreonScopes"/>; empty when Patreon does not say.</summary>
+    public IReadOnlyList<string> Scopes { get; init; } = [];
 
     /// <summary>Returns the token without its secrets.</summary>
     /// <returns>When it expires.</returns>

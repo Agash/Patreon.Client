@@ -24,6 +24,6 @@ internal sealed record PatreonTokenAnswer
             AccessToken = AccessToken,
             ExpiresAt = now.AddSeconds(ExpiresIn),
             RefreshToken = RefreshToken,
-            Scope = Scope,
+            Scopes = Scope?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [],
         };
 }
