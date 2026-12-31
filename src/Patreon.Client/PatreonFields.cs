@@ -90,15 +90,15 @@ public static class PatreonFields
         relationship switch
         {
             "address" => "address",
-            "benefits" => "benefit",
-            "campaign" => "campaign",
+            "benefit" or "benefits" => "benefit",
+            "campaign" or "campaigns" => "campaign",
             "creator" or "patron" or "user" => "user",
             "currently_entitled_tiers" or "tier" or "tiers" => "tier",
             "deliverables" => "deliverable",
             "live_access_rules" => "access-rule",
             "member" or "memberships" => "member",
             "pledge_history" => "pledge-event",
-            "tier_image" => "media",
+            "media" or "tier_image" => "media",
             _ => null,
         };
 
