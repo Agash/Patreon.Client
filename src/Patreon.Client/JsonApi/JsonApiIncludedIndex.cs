@@ -4,10 +4,10 @@ namespace Patreon.Client.JsonApi;
 
 /// <summary>Finds the resources a document includes by their attributes' type and id.</summary>
 /// <param name="included">The document's <c>Included</c>.</param>
-public sealed class JsonApiIncludedIndex(IReadOnlyList<JsonApiResource>? included)
+public sealed class JsonApiIncludedIndex(IReadOnlyList<JsonApiResource> included)
 {
     private readonly FrozenDictionary<(Type Kind, string Id), JsonApiResource> _resources = (
-        included ?? []
+        included ?? throw new ArgumentNullException(nameof(included))
     )
         .GroupBy(static resource => (resource.GetType(), resource.Id))
         .ToFrozenDictionary(static same => same.Key, static same => same.Last());

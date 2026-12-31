@@ -28,6 +28,18 @@ public sealed record JsonApiRelationships
     [JsonPropertyName("campaigns")]
     public JsonApiToMany? Campaigns { get; init; }
 
+    /// <summary>Gets the app connection a benefit came from.</summary>
+    [JsonPropertyName("campaign_installation")]
+    public JsonApiToOne? CampaignInstallation { get; init; }
+
+    /// <summary>Gets the apps connected to a campaign.</summary>
+    [JsonPropertyName("campaign_installations")]
+    public JsonApiToMany? CampaignInstallations { get; init; }
+
+    /// <summary>Gets the app that created a webhook.</summary>
+    [JsonPropertyName("client")]
+    public JsonApiToOne? Client { get; init; }
+
     /// <summary>Gets a campaign's creator.</summary>
     [JsonPropertyName("creator")]
     public JsonApiToOne? Creator { get; init; }

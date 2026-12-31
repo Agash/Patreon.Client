@@ -46,136 +46,62 @@ public sealed class PatreonWebhookHandler
 
     private static WebhookHandleResult<PatreonWebhookEvent> Read(WebhookRequest request)
     {
-        string eventType = request.GetFirstHeaderValue(PatreonWebhookHeaders.Event) ?? "unknown";
+        string? eventType = request.GetFirstHeaderValue(PatreonWebhookHeaders.Event);
+        if (string.IsNullOrEmpty(eventType))
+        {
+            return Unread($"The header '{PatreonWebhookHeaders.Event}' is missing.");
+        }
+
         try
         {
-            PatreonWebhookEvent webhookEvent = EventOf(eventType, request.Body.Span);
-            return WebhookHandleResult.Accepted(
-                webhookEvent,
-                isKnownEvent: webhookEvent is not PatreonUnknownWebhookEvent
-            );
+            PatreonWebhookEvent? webhookEvent = EventOf(eventType, request.Body.Span);
+            return webhookEvent is null
+                ? Unread($"The payload of '{eventType}' is null.")
+                : WebhookHandleResult.Accepted(
+                    webhookEvent,
+                    isKnownEvent: webhookEvent is not PatreonUnknownWebhookEvent
+                );
         }
         catch (JsonException ex)
         {
-            return WebhookHandleResult.Unread<PatreonWebhookEvent>(
-                $"The payload of '{eventType}' could not be read: {ex.Message}"
-            );
+            return Unread($"The payload of '{eventType}' could not be read: {ex.Message}");
         }
     }
 
-    private static PatreonWebhookEvent EventOf(string eventType, ReadOnlySpan<byte> body)
-    {
-        switch (eventType)
+    private static WebhookHandleResult<PatreonWebhookEvent> Unread(string reason) =>
+        WebhookHandleResult.Unread<PatreonWebhookEvent>(reason);
+
+    private static PatreonWebhookEvent? EventOf(string eventType, ReadOnlySpan<byte> body) =>
+        eventType switch
         {
-            case PatreonWebhookTriggers.MemberCreated
+            PatreonWebhookTriggers.MemberCreated
             or PatreonWebhookTriggers.MemberUpdated
-            or PatreonWebhookTriggers.MemberDeleted:
-            {
-                var member = Membership.Read(body);
-                return new PatreonMemberWebhookEvent
-                {
-                    EventType = eventType,
-                    ResourceId = member.Resource?.Id ?? string.Empty,
-                    ResourceType = member.Resource?.Type ?? "member",
-                    Document = member.Document,
-                    EntitledTierIds = member.TierIds,
-                    EntitledTierTitles = member.TierTitles,
-                    Campaign = member.Campaign,
-                };
-            }
-
-            case PatreonWebhookTriggers.PledgeCreated
+            or PatreonWebhookTriggers.MemberDeleted => MemberOf(body) is { } member
+                ? new PatreonMemberWebhookEvent { EventType = eventType, Document = member }
+                : null,
+            PatreonWebhookTriggers.PledgeCreated
             or PatreonWebhookTriggers.PledgeUpdated
-            or PatreonWebhookTriggers.PledgeDeleted:
-            {
-                var member = Membership.Read(body);
-                return new PatreonPledgeWebhookEvent
-                {
-                    EventType = eventType,
-                    ResourceId = member.Resource?.Id ?? string.Empty,
-                    ResourceType = member.Resource?.Type ?? "member",
-                    Document = member.Document,
-                    EntitledTierIds = member.TierIds,
-                    EntitledTierTitles = member.TierTitles,
-                    Campaign = member.Campaign,
-                };
-            }
-
-            case PatreonWebhookTriggers.PostPublished
+            or PatreonWebhookTriggers.PledgeDeleted => MemberOf(body) is { } member
+                ? new PatreonPledgeWebhookEvent { EventType = eventType, Document = member }
+                : null,
+            PatreonWebhookTriggers.PostPublished
             or PatreonWebhookTriggers.PostUpdated
-            or PatreonWebhookTriggers.PostDeleted:
+            or PatreonWebhookTriggers.PostDeleted => PostOf(body) is { } post
+                ? new PatreonPostWebhookEvent { EventType = eventType, Document = post }
+                : null,
+            _ => new PatreonUnknownWebhookEvent
             {
-                JsonApiDocument<PostAttributes>? post = JsonSerializer.Deserialize(
-                    body,
-                    PatreonJsonContext.Default.JsonApiDocumentPostAttributes
-                );
-                return new PatreonPostWebhookEvent
-                {
-                    EventType = eventType,
-                    ResourceId = post?.Data?.Id ?? string.Empty,
-                    ResourceType = post?.Data?.Type ?? "post",
-                    Document = post,
-                };
-            }
+                EventType = eventType,
+                Payload = JsonElement.Parse(body, _strict),
+            },
+        };
 
-            default:
-            {
-                var payload = JsonElement.Parse(body, _strict);
-                return new PatreonUnknownWebhookEvent
-                {
-                    EventType = eventType,
-                    ResourceId = TextOf(payload, "id"),
-                    ResourceType = TextOf(payload, "type"),
-                    Payload = payload,
-                };
-            }
-        }
-    }
+    private static JsonApiDocument<PostAttributes>? PostOf(ReadOnlySpan<byte> body) =>
+        JsonSerializer.Deserialize(body, PatreonJsonContext.Default.JsonApiDocumentPostAttributes);
 
-    private static string TextOf(JsonElement payload, string property) =>
-        payload.ValueKind == JsonValueKind.Object
-        && payload.TryGetProperty("data", out JsonElement data)
-        && data.ValueKind == JsonValueKind.Object
-        && data.TryGetProperty(property, out JsonElement value)
-        && value.ValueKind == JsonValueKind.String
-            ? value.GetString() ?? string.Empty
-            : string.Empty;
-
-    private sealed class Membership
-    {
-        private Membership(JsonApiDocument<MemberAttributes>? document)
-        {
-            Document = document;
-            JsonApiIncludedIndex included = new(document?.Included);
-            JsonApiRelationships? links = Resource?.Relationships;
-            TierIds = links?.CurrentlyEntitledTiers?.Ids ?? [];
-            TierTitles =
-            [
-                .. included
-                    .FindAll<TierAttributes>(links?.CurrentlyEntitledTiers)
-                    .Select(static tier => tier.Attributes?.Title)
-                    .OfType<string>()
-                    .Where(static title => !string.IsNullOrWhiteSpace(title)),
-            ];
-            Campaign = included.Find<CampaignAttributes>(links?.Campaign?.Data?.Id)?.Attributes;
-        }
-
-        public JsonApiDocument<MemberAttributes>? Document { get; }
-
-        public JsonApiResource<MemberAttributes>? Resource => Document?.Data;
-
-        public IReadOnlyList<string> TierIds { get; }
-
-        public IReadOnlyList<string> TierTitles { get; }
-
-        public CampaignAttributes? Campaign { get; }
-
-        public static Membership Read(ReadOnlySpan<byte> body) =>
-            new(
-                JsonSerializer.Deserialize(
-                    body,
-                    PatreonJsonContext.Default.JsonApiDocumentMemberAttributes
-                )
-            );
-    }
+    private static JsonApiDocument<MemberAttributes>? MemberOf(ReadOnlySpan<byte> body) =>
+        JsonSerializer.Deserialize(
+            body,
+            PatreonJsonContext.Default.JsonApiDocumentMemberAttributes
+        );
 }

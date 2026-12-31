@@ -16,14 +16,14 @@ All run on .NET 11 and .NET 10 and are ready for Native AOT.
 ## Call the API
 
 ```csharp
-builder.Services.AddPatreonClient(options => options.AccessToken = builder.Configuration["Patreon:AccessToken"]!);
+builder.Services.AddPatreonClient(options => options.AccessToken = builder.Configuration["Patreon:AccessToken"]);
 
 IPatreonApiClient patreon = app.Services.GetRequiredService<IPatreonApiClient>();
 PatreonSelection selection = new() { Include = ["currently_entitled_tiers"] };
 await foreach (var page in patreon.GetCampaignMembersAsync(campaignId, selection))
 {
     JsonApiIncludedIndex included = new(page.Included);
-    foreach (var member in page.Data ?? [])
+    foreach (var member in page.Data)
     {
         var tiers = included.FindAll<TierAttributes>(member.Relationships?.CurrentlyEntitledTiers);
         Console.WriteLine($"{member.Attributes?.FullName}: {string.Join(", ", tiers.Select(tier => tier.Attributes?.Title))}");
@@ -73,16 +73,21 @@ app.MapPatreonWebhook("/webhooks/patreon", options, (received, context, ct) =>
 | `members:create`, `members:update`, `members:delete` | `PatreonMemberWebhookEvent` |
 | `members:pledge:create`, `members:pledge:update`, `members:pledge:delete` | `PatreonPledgeWebhookEvent` |
 | `posts:publish`, `posts:update`, `posts:delete` | `PatreonPostWebhookEvent` |
+| anything else | `PatreonUnknownWebhookEvent` with the payload |
+
+A membership event also names the tiers the member is entitled to and the campaign, whose currency its amounts are in.
+Email addresses are only there when the webhook's scopes allow them.
 
 Register the address through the API and keep the secret it returns:
 
 ```csharp
 var webhook = await patreon.CreateWebhookAsync(
     campaignId, new Uri("https://example.com/webhooks/patreon"), PatreonWebhookTriggers.All);
-string? secret = webhook.Data?.Attributes?.Secret;
+string? secret = webhook.Data.Attributes?.Secret;
 ```
 
-Patreon pauses a webhook whose deliveries keep failing; `UpdateWebhookAsync(id, paused: false)` resumes it.
+Patreon retries a failed delivery after 30 seconds, 5 minutes, 15 minutes, 1 hour, 3 hours, 1 day and 1 week, and pauses
+the webhook when it keeps failing. `UpdateWebhookAsync(id, paused: false)` resumes it and sends what is waiting.
 
 Outside ASP.NET Core, read the request into a `WebhookRequest` and call `PatreonWebhookHandler.HandleAsync`.
 

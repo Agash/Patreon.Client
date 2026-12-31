@@ -55,7 +55,6 @@ public sealed class PatreonApiClientTests(TestContext testContext)
             .GetProperty("data");
         Assert.AreEqual("campaign", campaign.GetProperty("type").GetString());
         Assert.AreEqual("12345", campaign.GetProperty("id").GetString());
-        Assert.IsNotNull(created.Data);
         Assert.IsNotNull(created.Data.Attributes);
         Assert.AreEqual("s3cret", created.Data.Attributes.Secret);
     }
@@ -118,7 +117,7 @@ public sealed class PatreonApiClientTests(TestContext testContext)
                 )
         )
         {
-            posts.AddRange((page.Data ?? []).Select(static post => post.Id));
+            posts.AddRange(page.Data.Select(static post => post.Id));
         }
 
         Assert.AreSequenceEqual(["1", "2"], posts);
@@ -156,6 +155,31 @@ public sealed class PatreonApiClientTests(TestContext testContext)
     }
 
     [TestMethod]
+    [DataRow("benefit", "benefit")]
+    [DataRow("campaigns", "campaign")]
+    [DataRow("media", "media")]
+    public async Task GetMemberAsync_IncludesRelationship_NamesTheAttributesOfItsType(
+        string relationship,
+        string type
+    )
+    {
+        using RecordingHandler handler = new("""{ "data": { "id": "m", "type": "member" } }""");
+        using HttpClient http = Client(handler);
+
+        _ = await Api(http)
+            .GetMemberAsync(
+                "m",
+                new PatreonSelection { Include = [relationship] },
+                testContext.CancellationToken
+            );
+
+        Assert.Contains(
+            $"&fields[{type}]={string.Join(',', PatreonFields.Of(type))}&",
+            Uri.UnescapeDataString(handler.Address?.Query ?? string.Empty)
+        );
+    }
+
+    [TestMethod]
     public async Task UpdateLiveAsync_Start_SendsOnlyTheState()
     {
         using RecordingHandler handler = new(
@@ -174,7 +198,6 @@ public sealed class PatreonApiClientTests(TestContext testContext)
             """{"data":{"type":"live","id":"1235","attributes":{"state":"live"}}}""",
             handler.Body
         );
-        Assert.IsNotNull(live.Data);
         Assert.IsNotNull(live.Data.Attributes);
         Assert.AreEqual(PatreonLiveState.Live, live.Data.Attributes.State);
     }

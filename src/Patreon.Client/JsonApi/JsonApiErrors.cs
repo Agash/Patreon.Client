@@ -13,7 +13,7 @@ internal sealed record JsonApiErrors
     [JsonPropertyName("detail")]
     public string? Detail { get; init; }
 
-    /// <summary>Gets the seconds to wait, when the answer comes from the edge.</summary>
+    /// <summary>Gets how long to wait, when the answer comes from the edge.</summary>
     [JsonPropertyName("retry_after_seconds")]
-    public int? RetryAfterSeconds { get; init; }
+    public TimeSpan? RetryAfter { get; init; }
 }

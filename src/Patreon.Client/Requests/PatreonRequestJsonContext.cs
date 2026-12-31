@@ -8,7 +8,7 @@ namespace Patreon.Client.Requests;
 
 /// <summary>How requests are written and failed answers read.</summary>
 [JsonSourceGenerationOptions(
-    Converters = [typeof(LenientEnumConverter<PatreonLiveState>)],
+    Converters = [typeof(LenientEnumConverter<PatreonLiveState>), typeof(SecondsConverter)],
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     NumberHandling = JsonNumberHandling.AllowReadingFromString,
     RespectNullableAnnotations = true,

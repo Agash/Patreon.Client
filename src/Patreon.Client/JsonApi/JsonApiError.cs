@@ -29,7 +29,7 @@ public sealed class JsonApiError
     [JsonPropertyName("title")]
     public string? Title { get; init; }
 
-    /// <summary>Gets the seconds to wait before the next request, when there were too many.</summary>
+    /// <summary>Gets how long to wait before the next request, when there were too many.</summary>
     [JsonPropertyName("retry_after_seconds")]
-    public int? RetryAfterSeconds { get; init; }
+    public TimeSpan? RetryAfter { get; init; }
 }

@@ -26,5 +26,5 @@ static string Describe(PatreonWebhookEvent received) =>
         PatreonMembershipWebhookEvent membership =>
             $"{membership.EventType}: {membership.Attributes?.FullName}, tiers {string.Join(", ", membership.EntitledTierTitles)}",
         PatreonPostWebhookEvent post => $"{post.EventType}: {post.Attributes?.Title}",
-        _ => $"{received.EventType} for {received.ResourceType} {received.ResourceId}",
+        _ => $"{received.EventType} (not known yet)",
     };

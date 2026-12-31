@@ -107,7 +107,7 @@ public sealed class PatreonWebhookHandlerTests(TestContext testContext)
             result.Event
         );
         Assert.AreEqual(eventType, post.EventType);
-        Assert.AreEqual("post-789", post.ResourceId);
+        Assert.AreEqual("post-789", post.PostId);
         Assert.IsNotNull(post.Attributes);
         Assert.AreEqual("New exclusive post!", post.Attributes.Title);
         Assert.IsNotNull(post.Attributes.Url);
@@ -129,7 +129,6 @@ public sealed class PatreonWebhookHandlerTests(TestContext testContext)
             result.Event
         );
         Assert.AreEqual("some:future:event", unknown.EventType);
-        Assert.AreEqual("res-1", unknown.ResourceId);
         Assert.AreEqual(
             3,
             unknown
@@ -159,6 +158,9 @@ public sealed class PatreonWebhookHandlerTests(TestContext testContext)
     [DataRow("[ 1", "some:future:event")]
     [DataRow("""{ "data": { "id": "1", "id": "2", "type": "member" } }""", "members:create")]
     [DataRow("""{ "data": { "id": "1", "id": "2" } }""", "some:future:event")]
+    [DataRow("null", "members:create")]
+    [DataRow("{}", "members:pledge:update")]
+    [DataRow("""{ "data": null }""", "posts:publish")]
     public async Task HandleAsync_UnreadablePayload_Returns400AndSaysWhy(
         string body,
         string eventType
@@ -172,10 +174,19 @@ public sealed class PatreonWebhookHandlerTests(TestContext testContext)
         Assert.Contains(eventType, result.FailureReason ?? string.Empty);
     }
 
+    [TestMethod]
+    public async Task HandleAsync_NoEventHeader_IsGenuineButUnread()
+    {
+        WebhookHandleResult<PatreonWebhookEvent> result = await HandleAsync(Member, string.Empty);
+
+        Assert.IsTrue(result.IsAuthenticated);
+        Assert.IsNull(result.Event);
+        Assert.Contains(PatreonWebhookHeaders.Event, result.FailureReason ?? string.Empty);
+    }
+
     private static void AssertMembership(PatreonMembershipWebhookEvent membership)
     {
-        Assert.AreEqual("member-7", membership.ResourceId);
-        Assert.AreEqual("member", membership.ResourceType);
+        Assert.AreEqual("member-7", membership.MemberId);
         Assert.IsNotNull(membership.Attributes);
         Assert.AreEqual("Jane Patron", membership.Attributes.FullName);
         Assert.AreEqual(500, membership.Attributes.CurrentlyEntitledAmountCents);

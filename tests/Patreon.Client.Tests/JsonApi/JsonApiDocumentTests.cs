@@ -38,7 +38,6 @@ public sealed class JsonApiDocumentTests
         );
 
         Assert.IsNotNull(doc);
-        Assert.IsNotNull(doc.Data);
         Assert.AreEqual("mem-1", doc.Data.Id);
         Assert.AreEqual("member", doc.Data.Type);
         Assert.IsNotNull(doc.Data.Attributes);
@@ -81,7 +80,6 @@ public sealed class JsonApiDocumentTests
         );
 
         Assert.IsNotNull(doc);
-        Assert.IsNotNull(doc.Data);
         Assert.HasCount(1, doc.Data);
 
         JsonApiResource<CampaignAttributes> resource = doc.Data[0];
@@ -123,33 +121,43 @@ public sealed class JsonApiDocumentTests
     }
 
     [TestMethod]
-    public void Deserialize_JsonApiDocument_ReadsErrors()
+    [DataRow("{}")]
+    [DataRow("""{ "data": null }""")]
+    public void Deserialize_DocumentWithoutData_Fails(string json) =>
+        _ = Assert.ThrowsExactly<JsonException>(() =>
+            JsonSerializer.Deserialize(
+                json,
+                PatreonJsonContext.Default.JsonApiDocumentMemberAttributes
+            )
+        );
+
+    [TestMethod]
+    public void Deserialize_Addresses_AreNullWhenEmpty()
     {
         const string Json = """
             {
-              "errors": [
-                {
-                  "code": 1,
-                  "code_name": "UnauthorizedError",
-                  "detail": "You do not have permission to view this.",
-                  "status": "401",
-                  "title": "Unauthorized"
-                }
-              ]
+              "data": {
+                "id": "camp-1", "type": "campaign",
+                "attributes": { "image_url": "", "pledge_url": "/checkout/example", "url": "https://www.patreon.com/example" }
+              },
+              "included": null
             }
             """;
 
-        JsonApiDocument<MemberAttributes>? doc = JsonSerializer.Deserialize(
+        JsonApiDocument<CampaignAttributes>? doc = JsonSerializer.Deserialize(
             Json,
-            PatreonJsonContext.Default.JsonApiDocumentMemberAttributes
+            PatreonJsonContext.Default.JsonApiDocumentCampaignAttributes
         );
 
         Assert.IsNotNull(doc);
-        Assert.IsNull(doc.Data);
-        Assert.IsNotNull(doc.Errors);
-        Assert.HasCount(1, doc.Errors);
-        Assert.AreEqual("UnauthorizedError", doc.Errors[0].CodeName);
-        Assert.AreEqual("401", doc.Errors[0].Status);
+        Assert.IsEmpty(doc.Included);
+        Assert.IsNotNull(doc.Data.Attributes);
+        Assert.IsNull(doc.Data.Attributes.ImageUrl);
+        Assert.AreEqual(
+            new Uri("/checkout/example", UriKind.Relative),
+            doc.Data.Attributes.PledgeUrl
+        );
+        Assert.AreEqual(new Uri("https://www.patreon.com/example"), doc.Data.Attributes.Url);
     }
 
     [TestMethod]
@@ -179,8 +187,9 @@ public sealed class JsonApiDocumentTests
             PatreonJsonContext.Default.JsonApiDocumentMemberAttributes
         );
 
-        JsonApiIncludedIndex included = new(doc?.Included);
-        JsonApiRelationships? links = doc?.Data?.Relationships;
+        Assert.IsNotNull(doc);
+        JsonApiIncludedIndex included = new(doc.Included);
+        JsonApiRelationships? links = doc.Data.Relationships;
         UserAttributes? user = included.Find<UserAttributes>(links?.User?.Data?.Id)?.Attributes;
         Assert.IsNotNull(user);
         Assert.AreEqual("Ana", user.FullName);
@@ -195,25 +204,24 @@ public sealed class JsonApiDocumentTests
         Assert.AreEqual(500, tier.Attributes.AmountCents);
         Assert.AreSequenceEqual(
             ["9", "x"],
-            [.. (doc?.Included ?? []).OfType<JsonApiUnknownResource>().Select(static r => r.Id)]
+            [.. doc.Included.OfType<JsonApiUnknownResource>().Select(static r => r.Id)]
         );
     }
 
     [TestMethod]
     public void Included_WrittenAndReadAgain_IsTheSame()
     {
-        JsonApiResource? tier = JsonSerializer
-            .Deserialize(
-                """{"included":[{"id":"2","type":"tier","attributes":{"title":"Gold"}}]}""",
-                PatreonJsonContext.Default.JsonApiDocumentMemberAttributes
-            )
-            ?.Included?[0];
+        const string Json = """
+            {"data":{"id":"m","type":"member"},"included":[{"id":"2","type":"tier","attributes":{"title":"Gold"}}]}
+            """;
+        JsonApiDocument<MemberAttributes>? first = JsonSerializer.Deserialize(
+            Json,
+            PatreonJsonContext.Default.JsonApiDocumentMemberAttributes
+        );
+        Assert.IsNotNull(first);
 
         string written = JsonSerializer.Serialize(
-            new JsonApiDocument<MemberAttributes>
-            {
-                Included = [tier ?? throw new JsonException()],
-            },
+            first,
             PatreonJsonContext.Default.JsonApiDocumentMemberAttributes
         );
         JsonApiDocument<MemberAttributes>? again = JsonSerializer.Deserialize(
@@ -221,7 +229,8 @@ public sealed class JsonApiDocumentTests
             PatreonJsonContext.Default.JsonApiDocumentMemberAttributes
         );
 
-        TierAttributes? read = new JsonApiIncludedIndex(again?.Included)
+        Assert.IsNotNull(again);
+        TierAttributes? read = new JsonApiIncludedIndex(again.Included)
             .Find<TierAttributes>("2")
             ?.Attributes;
         Assert.IsNotNull(read);

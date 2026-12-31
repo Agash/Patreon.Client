@@ -11,6 +11,7 @@ namespace Patreon.Client;
 [JsonSourceGenerationOptions(
     AllowDuplicateProperties = false,
     Converters = [
+        typeof(AddressConverter),
         typeof(LenientEnumConverter<PatreonDeliveryStatus>),
         typeof(LenientEnumConverter<PatreonLiveState>),
         typeof(LenientEnumConverter<PatreonPatronStatus>),

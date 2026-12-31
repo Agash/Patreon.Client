@@ -180,7 +180,7 @@ public sealed class PatreonApiClient(HttpClient httpClient) : IPatreonApiClient
                 .ConfigureAwait(false)
         )
         {
-            webhooks.AddRange(page.Data ?? []);
+            webhooks.AddRange(page.Data);
         }
 
         return webhooks;
@@ -291,12 +291,13 @@ public sealed class PatreonApiClient(HttpClient httpClient) : IPatreonApiClient
             { Detail: { } detail } => [new JsonApiError { Detail = detail }],
             _ => [],
         };
-        int? wait = body.RetryAfterSeconds ?? errors.Max(static error => error.RetryAfterSeconds);
         return new PatreonApiException(
             request,
             response.StatusCode,
             errors,
-            wait is int seconds ? TimeSpan.FromSeconds(seconds) : response.Headers.RetryAfter?.Delta
+            body.RetryAfter
+                ?? errors.Max(static error => error.RetryAfter)
+                ?? response.Headers.RetryAfter?.Delta
         );
     }
 

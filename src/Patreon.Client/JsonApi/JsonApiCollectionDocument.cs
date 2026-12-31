@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
 namespace Patreon.Client.JsonApi;
@@ -11,11 +12,19 @@ public sealed class JsonApiCollectionDocument<TAttributes>
 {
     /// <summary>Gets the primary resource data collection.</summary>
     [JsonPropertyName("data")]
-    public IReadOnlyList<JsonApiResource<TAttributes>>? Data { get; init; }
+    public required IReadOnlyList<JsonApiResource<TAttributes>> Data { get; init; }
 
-    /// <summary>Gets included side-loaded resources.</summary>
+    /// <summary>
+    /// Gets the related resources the request included; empty when there are none. <see cref="JsonApiIncludedIndex"/>
+    /// finds them by relationship.
+    /// </summary>
+    [AllowNull]
     [JsonPropertyName("included")]
-    public IReadOnlyList<JsonApiResource>? Included { get; init; }
+    public IReadOnlyList<JsonApiResource> Included
+    {
+        get => field ?? [];
+        init;
+    }
 
     /// <summary>Gets document-level metadata.</summary>
     [JsonPropertyName("meta")]
@@ -24,8 +33,4 @@ public sealed class JsonApiCollectionDocument<TAttributes>
     /// <summary>Gets document-level links.</summary>
     [JsonPropertyName("links")]
     public JsonApiLinks? Links { get; init; }
-
-    /// <summary>Gets any errors returned by the API.</summary>
-    [JsonPropertyName("errors")]
-    public IReadOnlyList<JsonApiError>? Errors { get; init; }
 }
